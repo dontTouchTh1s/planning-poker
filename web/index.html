@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Planning Poker</title>
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body class="landing-body">
+  <main class="landing">
+    <div class="landing-brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 40">
+          <rect width="40" height="40" rx="11" fill="#2f7cf6" />
+          <rect x="9" y="9" width="12" height="18" rx="3" fill="#ffffff" opacity="0.55" transform="rotate(-10 15 18)" />
+          <rect x="18" y="12" width="12" height="18" rx="3" fill="#ffffff" transform="rotate(8 24 21)" />
+        </svg>
+      </span>
+      <span>Planning Poker</span>
+    </div>
+
+    <div class="landing-copy">
+      <h1>Estimate together,<br />without the guesswork.</h1>
+      <p>Create a room, share the link, and let your team vote in real time. No sign-up, no install.</p>
+    </div>
+
+    <form id="create-form" class="panel create-panel" novalidate>
+      <div class="form-row">
+        <label class="field">
+          <span>Your name</span>
+          <input id="name" maxlength="40" placeholder="Sara" autocomplete="off" required />
+        </label>
+        <label class="field">
+          <span>Room name</span>
+          <input id="room-name" maxlength="60" placeholder="Death Star Team" autocomplete="off" />
+        </label>
+      </div>
+      <label class="field">
+        <span>First voting topic</span>
+        <input id="topic" maxlength="120" placeholder="Add CTA to checkout" autocomplete="off" />
+      </label>
+      <label class="field">
+        <span>Voting scale</span>
+        <select id="deck">
+          <option value="fibonacci">Fibonacci (0, 1, 2, 3, 5, 8, 13, 21&hellip;)</option>
+          <option value="modified">Modified Fibonacci (0, &frac12;, 1, 2, 3&hellip;)</option>
+          <option value="powers">Powers of two (0, 1, 2, 4, 8&hellip;)</option>
+          <option value="tshirt">T-shirt sizes (XS&ndash;XXL)</option>
+          <option value="hours">Hours (any number)</option>
+        </select>
+      </label>
+      <p id="create-error" class="form-error" role="alert" hidden></p>
+      <button class="btn primary btn-lg" type="submit" id="create-btn">Create game</button>
+    </form>
+
+    <form id="join-form" class="join-code">
+      <label class="sr-only" for="code">Room link or code</label>
+      <input id="code" maxlength="300" placeholder="Paste a room link or code" autocomplete="off" />
+      <button class="btn ghost" type="submit">Join</button>
+    </form>
+
+    <p class="landing-foot">Works on localhost and across your local network. The creator becomes the facilitator.</p>
+  </main>
+
+  <script src="/static/ui.js"></script>
+  <script src="/static/landing.js"></script>
+</body>
+</html>

@@ -1,0 +1,214 @@
+package boltstore
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	bolt "go.etcd.io/bbolt"
+
+	"planningpoker/internal/adapters/system"
+	"planningpoker/internal/domain"
+	"planningpoker/internal/platform"
+)
+
+func testRoom() *domain.Room {
+	rm := domain.NewRoom("Sprint 42", "Checkout CTA", "fibonacci")
+	rm.ID = platform.RandomString(16)
+	rm.LastActivity = time.Now().UTC().Truncate(time.Millisecond)
+	ana := &domain.Participant{ID: platform.RandomString(10), Name: "Ana", Vote: "8", TokenHash: platform.HashToken("ana-token")}
+	ben := &domain.Participant{ID: platform.RandomString(10), Name: "Ben", Vote: "5", TokenHash: platform.HashToken("ben-token")}
+	rm.ModeratorID = ana.ID
+	rm.AddParticipant(ana)
+	rm.AddParticipant(ben)
+	return rm
+}
+
+func TestStoreRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rooms.db")
+	st, err := Open(path, system.IDGenerator{})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	rm := testRoom()
+	rm.Revealed = true
+	if err := st.Save(context.Background(), rm); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	reopened, err := Open(path, system.IDGenerator{})
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer reopened.Close()
+	rooms, err := reopened.Load(context.Background(), time.Now())
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(rooms) != 1 {
+		t.Fatalf("got %d rooms, want 1", len(rooms))
+	}
+	got := rooms[0]
+	if got.ID != rm.ID || got.Name != rm.Name || got.Topic != rm.Topic || got.Deck != rm.Deck {
+		t.Fatalf("room metadata mismatch: %+v", got)
+	}
+	if !got.Revealed {
+		t.Fatal("revealed state was not persisted")
+	}
+	if got.ModeratorID != rm.ModeratorID {
+		t.Fatalf("moderator id mismatch: got %q want %q", got.ModeratorID, rm.ModeratorID)
+	}
+	if len(got.Participants) != 2 || len(got.Order) != 2 {
+		t.Fatalf("participant mismatch: %+v", got.Participants)
+	}
+	for _, original := range rm.Participants {
+		loaded := got.Participants[original.ID]
+		if loaded == nil {
+			t.Fatalf("participant %q missing after reload", original.ID)
+		}
+		if loaded.Name != original.Name || loaded.Vote != original.Vote || loaded.TokenHash != original.TokenHash {
+			t.Fatalf("participant mismatch: got %+v want %+v", loaded, original)
+		}
+		if got.ByToken[loaded.TokenHash] != loaded {
+			t.Fatalf("token index not rebuilt for %q", loaded.Name)
+		}
+	}
+}
+
+func TestStorePrunesExpiredRooms(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rooms.db")
+	st, err := Open(path, system.IDGenerator{})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	rm := testRoom()
+	rm.LastActivity = time.Now().Add(-domain.RoomExpiry - time.Minute)
+	if err := st.Save(context.Background(), rm); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	reopened, err := Open(path, system.IDGenerator{})
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer reopened.Close()
+	rooms, err := reopened.Load(context.Background(), time.Now())
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(rooms) != 0 {
+		t.Fatalf("expired room was loaded: %+v", rooms)
+	}
+	err = reopened.db.View(func(tx *bolt.Tx) error {
+		if bucket := tx.Bucket(roomsBucket); bucket != nil && bucket.Get([]byte(rm.ID)) != nil {
+			t.Fatal("expired room still present in database")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("inspect database: %v", err)
+	}
+}
+
+func TestStoreSkipsCorruptRecords(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rooms.db")
+	st, err := Open(path, system.IDGenerator{})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	rm := testRoom()
+	if err := st.Save(context.Background(), rm); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	err = st.db.Update(func(tx *bolt.Tx) error {
+		return tx.Bucket(roomsBucket).Put([]byte("broken"), []byte("{not json"))
+	})
+	if err != nil {
+		t.Fatalf("write corrupt record: %v", err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	reopened, err := Open(path, system.IDGenerator{})
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer reopened.Close()
+	rooms, err := reopened.Load(context.Background(), time.Now())
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(rooms) != 1 || rooms[0].ID != rm.ID {
+		t.Fatalf("unexpected rooms: %+v", rooms)
+	}
+	err = reopened.db.View(func(tx *bolt.Tx) error {
+		if tx.Bucket(roomsBucket).Get([]byte("broken")) != nil {
+			t.Fatal("corrupt record was not removed")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("inspect database: %v", err)
+	}
+}
+
+func TestPersistedRoomRepairsBadData(t *testing.T) {
+	now := time.Now()
+	record := persistedRoom{
+		Version:      schemaVersion,
+		ID:           platform.RandomString(16),
+		Name:         "  Room   ",
+		Topic:        "",
+		Deck:         "not-a-deck",
+		ModeratorID:  "missing",
+		LastActivity: now,
+		Participants: []persistedParticipant{
+			{ID: "bad", Name: "", Vote: "999", TokenHash: platform.HashToken("first")},
+			{ID: platform.RandomString(10), Name: "Duplicate", Vote: "3", TokenHash: platform.HashToken("first")},
+			{ID: platform.RandomString(10), Name: "Ben", Vote: "5", TokenHash: platform.HashToken("second")},
+		},
+	}
+	st := &Store{ids: system.IDGenerator{}}
+	room, expired := st.toDomain(&record, now)
+	if room == nil {
+		t.Fatal("room was rejected")
+	}
+	if expired {
+		t.Fatal("fresh room reported as expired")
+	}
+	if room.Name != "Room" {
+		t.Fatalf("name not sanitized: %q", room.Name)
+	}
+	if room.Topic != "First topic" {
+		t.Fatalf("topic default missing: %q", room.Topic)
+	}
+	if room.Deck != domain.DefaultDeck {
+		t.Fatalf("deck fallback failed: %q", room.Deck)
+	}
+	if len(room.Participants) != 2 {
+		t.Fatalf("duplicate token was not dropped: %+v", room.Participants)
+	}
+	if room.Participants[room.ModeratorID] == nil {
+		t.Fatal("moderator was not repaired")
+	}
+	for _, p := range room.Participants {
+		switch p.Name {
+		case "Anonymous":
+			if p.Vote != "" {
+				t.Fatalf("invalid vote kept: %q", p.Vote)
+			}
+		case "Ben":
+			if p.Vote != "5" {
+				t.Fatalf("valid vote lost: %q", p.Vote)
+			}
+		}
+	}
+}

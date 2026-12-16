@@ -1,0 +1,280 @@
+// Package boltstore is the driven adapter that persists room aggregates in a
+// bbolt database.
+package boltstore
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	bolt "go.etcd.io/bbolt"
+
+	"planningpoker/internal/domain"
+	"planningpoker/internal/platform"
+	"planningpoker/internal/ports"
+)
+
+const schemaVersion = 1
+
+var (
+	roomsBucket = []byte("rooms")
+	metaBucket  = []byte("meta")
+	schemaKey   = []byte("schema")
+)
+
+type persistedParticipant struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Vote      string `json:"vote,omitempty"`
+	TokenHash string `json:"tokenHash"`
+}
+
+type persistedRoom struct {
+	Version      int                    `json:"version"`
+	ID           string                 `json:"id"`
+	Name         string                 `json:"name"`
+	Topic        string                 `json:"topic"`
+	Deck         string                 `json:"deck"`
+	Revealed     bool                   `json:"revealed"`
+	ModeratorID  string                 `json:"moderatorId"`
+	Participants []persistedParticipant `json:"participants"`
+	LastActivity time.Time              `json:"lastActivity"`
+}
+
+// Store implements ports.RoomRepository on top of bbolt.
+type Store struct {
+	db  *bolt.DB
+	ids ports.IDGenerator
+}
+
+// Open creates or opens the bolt database at dbPath.
+func Open(dbPath string, ids ports.IDGenerator) (*Store, error) {
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o700); err != nil {
+		return nil, fmt.Errorf("create data directory: %w", err)
+	}
+	db, err := bolt.Open(dbPath, 0o600, &bolt.Options{
+		Timeout:         2 * time.Second,
+		InitialMmapSize: 1 << 20,
+	})
+	if err != nil {
+		return nil, err
+	}
+	db.MaxBatchDelay = 5 * time.Millisecond
+	err = db.Update(func(tx *bolt.Tx) error {
+		if _, err := tx.CreateBucketIfNotExists(roomsBucket); err != nil {
+			return err
+		}
+		meta, err := tx.CreateBucketIfNotExists(metaBucket)
+		if err != nil {
+			return err
+		}
+		raw := meta.Get(schemaKey)
+		if raw == nil {
+			return meta.Put(schemaKey, []byte(strconv.Itoa(schemaVersion)))
+		}
+		version, err := strconv.Atoi(string(raw))
+		if err != nil || version != schemaVersion {
+			return fmt.Errorf("unsupported database schema %q (expected %d)", raw, schemaVersion)
+		}
+		return nil
+	})
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	return &Store{db: db, ids: ids}, nil
+}
+
+// Close releases the database handle.
+func (s *Store) Close() error {
+	return s.db.Close()
+}
+
+// Save persists the current state of room.
+func (s *Store) Save(_ context.Context, room *domain.Room) error {
+	record := snapshot(room)
+	data, err := json.Marshal(record)
+	if err != nil {
+		return err
+	}
+	return s.db.Batch(func(tx *bolt.Tx) error {
+		bucket := tx.Bucket(roomsBucket)
+		if bucket == nil {
+			return errors.New("rooms bucket missing")
+		}
+		return bucket.Put([]byte(record.ID), data)
+	})
+}
+
+// Delete removes the given room records.
+func (s *Store) Delete(_ context.Context, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return s.db.Update(func(tx *bolt.Tx) error {
+		bucket := tx.Bucket(roomsBucket)
+		if bucket == nil {
+			return errors.New("rooms bucket missing")
+		}
+		for _, id := range ids {
+			if err := bucket.Delete([]byte(id)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// Load returns all non-expired rooms, pruning corrupt and stale records.
+func (s *Store) Load(_ context.Context, now time.Time) ([]*domain.Room, error) {
+	var rooms []*domain.Room
+	var stale []string
+	err := s.db.View(func(tx *bolt.Tx) error {
+		bucket := tx.Bucket(roomsBucket)
+		if bucket == nil {
+			return errors.New("rooms bucket missing")
+		}
+		return bucket.ForEach(func(key, value []byte) error {
+			if value == nil {
+				return nil
+			}
+			record, err := decodePersistedRoom(key, value)
+			if err != nil {
+				log.Printf("skipping unreadable room %q: %v", key, err)
+				stale = append(stale, string(key))
+				return nil
+			}
+			room, expired := s.toDomain(record, now)
+			if room == nil || expired {
+				stale = append(stale, string(key))
+				return nil
+			}
+			rooms = append(rooms, room)
+			return nil
+		})
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(stale) > 0 {
+		if err := s.Delete(context.Background(), stale); err != nil {
+			log.Printf("could not remove %d stale room record(s): %v", len(stale), err)
+		}
+	}
+	return rooms, nil
+}
+
+func decodePersistedRoom(key, data []byte) (*persistedRoom, error) {
+	var record persistedRoom
+	if err := json.Unmarshal(data, &record); err != nil {
+		return nil, err
+	}
+	if record.Version != schemaVersion {
+		return nil, fmt.Errorf("unsupported room schema %d", record.Version)
+	}
+	if record.ID == "" {
+		record.ID = string(key)
+	}
+	if record.ID != string(key) {
+		return nil, errors.New("room id does not match storage key")
+	}
+	return &record, nil
+}
+
+func snapshot(room *domain.Room) persistedRoom {
+	participants := make([]persistedParticipant, 0, len(room.Order))
+	for _, id := range room.Order {
+		p := room.Participants[id]
+		if p == nil {
+			continue
+		}
+		participants = append(participants, persistedParticipant{
+			ID:        p.ID,
+			Name:      p.Name,
+			Vote:      p.Vote,
+			TokenHash: p.TokenHash,
+		})
+	}
+	return persistedRoom{
+		Version:      schemaVersion,
+		ID:           room.ID,
+		Name:         room.Name,
+		Topic:        room.Topic,
+		Deck:         room.Deck,
+		Revealed:     room.Revealed,
+		ModeratorID:  room.ModeratorID,
+		Participants: participants,
+		LastActivity: room.LastActivity,
+	}
+}
+
+func (s *Store) toDomain(record *persistedRoom, now time.Time) (*domain.Room, bool) {
+	if !domain.ValidRoomID(record.ID) {
+		return nil, false
+	}
+	deckID := domain.NormalizeDeckID(record.Deck)
+	name := domain.SanitizeText(record.Name, 60)
+	if name == "" {
+		name = "My team"
+	}
+	topic := domain.SanitizeText(record.Topic, 120)
+	if topic == "" {
+		topic = "First topic"
+	}
+	lastActivity := record.LastActivity
+	if lastActivity.IsZero() || lastActivity.After(now) {
+		lastActivity = now
+	}
+	room := domain.NewRoom(name, topic, deckID)
+	room.ID = record.ID
+	room.Revealed = record.Revealed
+	room.LastActivity = lastActivity
+
+	for _, saved := range record.Participants {
+		if len(room.Order) >= domain.MaxParticipants {
+			break
+		}
+		if !platform.ValidToken(saved.TokenHash) || room.ByToken[saved.TokenHash] != nil {
+			continue
+		}
+		id := saved.ID
+		if !domain.ValidParticipantID(id) || room.Participants[id] != nil {
+			for {
+				id = s.ids.NewParticipantID()
+				if room.Participants[id] == nil {
+					break
+				}
+			}
+		}
+		vote := saved.Vote
+		if vote != "" {
+			if err := domain.ValidateVote(deckID, vote); err != nil {
+				vote = ""
+			}
+		}
+		pname := domain.SanitizeText(saved.Name, 40)
+		if pname == "" {
+			pname = "Anonymous"
+		}
+		room.AddParticipant(&domain.Participant{
+			ID:        id,
+			Name:      pname,
+			Vote:      vote,
+			TokenHash: saved.TokenHash,
+		})
+	}
+	if len(room.Order) == 0 {
+		return nil, false
+	}
+	room.ModeratorID = record.ModeratorID
+	if room.Participants[room.ModeratorID] == nil {
+		room.ModeratorID = room.Order[0]
+	}
+	return room, now.Sub(room.LastActivity) > domain.RoomExpiry
+}
