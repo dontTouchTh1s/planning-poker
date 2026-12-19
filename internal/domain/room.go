@@ -38,6 +38,11 @@ func NewRoom(name, topic, deckID string) *Room {
 
 // AddParticipant seats p, keeping both the id and token indexes in sync.
 func (r *Room) AddParticipant(p *Participant) {
+	p.Role = NormalizeRole(string(p.Role))
+	p.Weight = NormalizeWeight(p.Weight)
+	if p.IsWatcher() {
+		p.Vote = ""
+	}
 	r.Participants[p.ID] = p
 	r.ByToken[p.TokenHash] = p
 	r.Order = append(r.Order, p.ID)
@@ -61,6 +66,14 @@ func (r *Room) IsModerator(tokenHash string) bool {
 func (r *Room) ClearVotes() {
 	for _, p := range r.Participants {
 		p.Vote = ""
+	}
+}
+
+// ResetWeights restores the default vote weight for every participant. Weights
+// are scoped to a voting topic, so a new topic starts from equal footing.
+func (r *Room) ResetWeights() {
+	for _, p := range r.Participants {
+		p.Weight = DefaultWeight
 	}
 }
 

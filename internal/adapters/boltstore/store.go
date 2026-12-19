@@ -20,7 +20,7 @@ import (
 	"planningpoker/internal/ports"
 )
 
-const schemaVersion = 1
+const schemaVersion = 2
 
 var (
 	roomsBucket = []byte("rooms")
@@ -29,10 +29,12 @@ var (
 )
 
 type persistedParticipant struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Vote      string `json:"vote,omitempty"`
-	TokenHash string `json:"tokenHash"`
+	ID        string  `json:"id"`
+	Name      string  `json:"name"`
+	Vote      string  `json:"vote,omitempty"`
+	Weight    float64 `json:"weight,omitempty"`
+	Role      string  `json:"role,omitempty"`
+	TokenHash string  `json:"tokenHash"`
 }
 
 type persistedRoom struct {
@@ -79,8 +81,13 @@ func Open(dbPath string, ids ports.IDGenerator) (*Store, error) {
 			return meta.Put(schemaKey, []byte(strconv.Itoa(schemaVersion)))
 		}
 		version, err := strconv.Atoi(string(raw))
-		if err != nil || version != schemaVersion {
-			return fmt.Errorf("unsupported database schema %q (expected %d)", raw, schemaVersion)
+		if err != nil || version < 1 || version > schemaVersion {
+			return fmt.Errorf("unsupported database schema %q (expected 1..%d)", raw, schemaVersion)
+		}
+		if version < schemaVersion {
+			if err := meta.Put(schemaKey, []byte(strconv.Itoa(schemaVersion))); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -175,7 +182,7 @@ func decodePersistedRoom(key, data []byte) (*persistedRoom, error) {
 	if err := json.Unmarshal(data, &record); err != nil {
 		return nil, err
 	}
-	if record.Version != schemaVersion {
+	if record.Version < 1 || record.Version > schemaVersion {
 		return nil, fmt.Errorf("unsupported room schema %d", record.Version)
 	}
 	if record.ID == "" {
@@ -198,6 +205,8 @@ func snapshot(room *domain.Room) persistedRoom {
 			ID:        p.ID,
 			Name:      p.Name,
 			Vote:      p.Vote,
+			Weight:    domain.NormalizeWeight(p.Weight),
+			Role:      string(domain.NormalizeRole(string(p.Role))),
 			TokenHash: p.TokenHash,
 		})
 	}
@@ -262,10 +271,19 @@ func (s *Store) toDomain(record *persistedRoom, now time.Time) (*domain.Room, bo
 		if pname == "" {
 			pname = "Anonymous"
 		}
+		role := domain.NormalizeRole(saved.Role)
+		if id == record.ModeratorID && role == domain.RoleWatcher {
+			role = domain.RoleVoter
+		}
+		if role == domain.RoleWatcher {
+			vote = ""
+		}
 		room.AddParticipant(&domain.Participant{
 			ID:        id,
 			Name:      pname,
 			Vote:      vote,
+			Weight:    domain.NormalizeWeight(saved.Weight),
+			Role:      role,
 			TokenHash: saved.TokenHash,
 		})
 	}

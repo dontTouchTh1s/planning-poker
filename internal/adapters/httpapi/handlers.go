@@ -99,13 +99,31 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Name string `json:"name"`
+		Role string `json:"role"`
 	}
 	if err := decodeJSON(w, r, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 	token := ensureSession(w, r)
-	if err := s.svc.Join(r.Context(), r.PathValue("id"), hashToken(token), req.Name); err != nil {
+	if err := s.svc.JoinWithRole(r.Context(), r.PathValue("id"), hashToken(token), req.Name, req.Role); err != nil {
+		s.writeAppError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleParticipant(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ParticipantID string   `json:"participantId"`
+		Weight        *float64 `json:"weight"`
+		Role          *string  `json:"role"`
+	}
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if err := s.svc.SetParticipant(r.Context(), r.PathValue("id"), viewerHash(r), req.ParticipantID, req.Weight, req.Role); err != nil {
 		s.writeAppError(w, err)
 		return
 	}

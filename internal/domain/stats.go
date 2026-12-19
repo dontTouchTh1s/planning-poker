@@ -8,30 +8,36 @@ import (
 
 // Stats summarises the numeric votes in a revealed room.
 type Stats struct {
-	Average float64 `json:"average"`
-	Min     float64 `json:"min"`
-	Max     float64 `json:"max"`
-	Count   int     `json:"count"`
+	Average           float64 `json:"average"`
+	UnweightedAverage float64 `json:"unweightedAverage"`
+	Min               float64 `json:"min"`
+	Max               float64 `json:"max"`
+	Count             int     `json:"count"`
+	WeightSum         float64 `json:"weightSum"`
 }
 
 func computeStats(room *Room) *Stats {
 	var values []float64
+	weightedSum, weightSum, rawSum := 0.0, 0.0, 0.0
 	for _, p := range room.Participants {
-		if p.Vote == "" {
+		if p.IsWatcher() || p.Vote == "" {
 			continue
 		}
-		if f, err := strconv.ParseFloat(strings.TrimSpace(p.Vote), 64); err == nil {
-			if !math.IsNaN(f) && !math.IsInf(f, 0) {
-				values = append(values, f)
-			}
+		f, err := strconv.ParseFloat(strings.TrimSpace(p.Vote), 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			continue
 		}
+		weight := NormalizeWeight(p.Weight)
+		values = append(values, f)
+		rawSum += f
+		weightedSum += f * weight
+		weightSum += weight
 	}
-	if len(values) == 0 {
+	if len(values) == 0 || weightSum == 0 {
 		return nil
 	}
-	min, max, sum := values[0], values[0], 0.0
+	min, max := values[0], values[0]
 	for _, v := range values {
-		sum += v
 		if v < min {
 			min = v
 		}
@@ -39,6 +45,13 @@ func computeStats(room *Room) *Stats {
 			max = v
 		}
 	}
-	avg := math.Round((sum/float64(len(values)))*100) / 100
-	return &Stats{Average: avg, Min: min, Max: max, Count: len(values)}
+	count := float64(len(values))
+	return &Stats{
+		Average:           math.Round((weightedSum/weightSum)*100) / 100,
+		UnweightedAverage: math.Round((rawSum/count)*100) / 100,
+		Min:               min,
+		Max:               max,
+		Count:             len(values),
+		WeightSum:         math.Round(weightSum*100) / 100,
+	}
 }

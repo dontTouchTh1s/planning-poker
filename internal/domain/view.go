@@ -1,12 +1,15 @@
 package domain
 
 type ParticipantView struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Vote        string `json:"vote"`
-	HasVoted    bool   `json:"hasVoted"`
-	IsSelf      bool   `json:"isSelf"`
-	IsModerator bool   `json:"isModerator"`
+	ID          string  `json:"id"`
+	Name        string  `json:"name"`
+	Vote        string  `json:"vote"`
+	Weight      float64 `json:"weight"`
+	Role        string  `json:"role"`
+	HasVoted    bool    `json:"hasVoted"`
+	IsSelf      bool    `json:"isSelf"`
+	IsModerator bool    `json:"isModerator"`
+	IsWatcher   bool    `json:"isWatcher"`
 }
 
 type RoomView struct {
@@ -19,7 +22,10 @@ type RoomView struct {
 	Numeric      bool              `json:"numeric"`
 	Revealed     bool              `json:"revealed"`
 	IsModerator  bool              `json:"isModerator"`
+	IsWatcher    bool              `json:"isWatcher"`
 	VotedCount   int               `json:"votedCount"`
+	VoterCount   int               `json:"voterCount"`
+	WatcherCount int               `json:"watcherCount"`
 	Participants []ParticipantView `json:"participants"`
 	Stats        *Stats            `json:"stats,omitempty"`
 }
@@ -43,6 +49,7 @@ func BuildView(room *Room, viewerTokenHash string) RoomView {
 		Numeric:      deck.Numeric,
 		Revealed:     room.Revealed,
 		IsModerator:  self != nil && self.ID == room.ModeratorID,
+		IsWatcher:    self != nil && self.IsWatcher(),
 		Participants: make([]ParticipantView, 0, len(room.Order)),
 	}
 	for _, pid := range room.Order {
@@ -50,18 +57,30 @@ func BuildView(room *Room, viewerTokenHash string) RoomView {
 		if p == nil {
 			continue
 		}
+		role := p.Role
+		if role == "" {
+			role = RoleVoter
+		}
 		pv := ParticipantView{
 			ID:          p.ID,
 			Name:        p.Name,
+			Weight:      NormalizeWeight(p.Weight),
+			Role:        string(role),
 			HasVoted:    p.Vote != "",
 			IsSelf:      self != nil && p.ID == self.ID,
 			IsModerator: p.ID == room.ModeratorID,
+			IsWatcher:   p.IsWatcher(),
 		}
 		if room.Revealed || (self != nil && p.ID == self.ID) {
 			pv.Vote = p.Vote
 		}
 		if pv.HasVoted {
 			view.VotedCount++
+		}
+		if p.IsWatcher() {
+			view.WatcherCount++
+		} else {
+			view.VoterCount++
 		}
 		view.Participants = append(view.Participants, pv)
 	}

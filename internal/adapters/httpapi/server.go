@@ -60,6 +60,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/rooms/{id}/reset", s.handleReset)
 	mux.HandleFunc("POST /api/rooms/{id}/topic", s.handleTopic)
 	mux.HandleFunc("POST /api/rooms/{id}/rename", s.handleRename)
+	mux.HandleFunc("POST /api/rooms/{id}/participant", s.handleParticipant)
 
 	return securityHeaders(s.apiGuard(mux))
 }

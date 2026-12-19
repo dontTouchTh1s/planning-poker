@@ -25,9 +25,15 @@ Thanks for considering a contribution to Planning Poker.
 ## Before opening a pull request
 
 - Run `gofmt -l .` and `go vet ./...`.
-- Run `go test ./...` and make sure everything passes.
+- Run `go test ./...` (or `make test`) and make sure everything passes.
 - Describe what changed and why in the pull request description.
 - Reference any related issues.
+
+## Releases
+
+- Releases follow Semantic Versioning (`vMAJOR.MINOR.PATCH`) and are documented in `CHANGELOG.md`.
+- Maintainers publish a release by pushing an annotated version tag, for example `git tag -a v1.1.0 -m "v1.1.0"` and `git push origin v1.1.0`.
+- The GitHub Actions release workflow runs the tests, builds cross-platform archives, and creates the GitHub release.
 
 ## Reporting issues
 

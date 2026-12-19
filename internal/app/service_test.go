@@ -125,6 +125,104 @@ func TestSessionFlow(t *testing.T) {
 	}
 }
 
+func TestWeightsAndWatchers(t *testing.T) {
+	ctx := context.Background()
+	svc := newService()
+
+	id, err := svc.CreateRoom(ctx, app.CreateRoomInput{
+		Name:       "Ana",
+		RoomName:   "Sprint 42",
+		Topic:      "Checkout CTA",
+		Deck:       "fibonacci",
+		ViewerHash: "ana",
+	})
+	if err != nil {
+		t.Fatalf("CreateRoom: %v", err)
+	}
+	if err := svc.Join(ctx, id, "ben", "Ben"); err != nil {
+		t.Fatalf("Join: %v", err)
+	}
+	if err := svc.Vote(ctx, id, "ana", "8"); err != nil {
+		t.Fatalf("Vote ana: %v", err)
+	}
+	if err := svc.Vote(ctx, id, "ben", "5"); err != nil {
+		t.Fatalf("Vote ben: %v", err)
+	}
+
+	view, _ := svc.State(ctx, id, "ana")
+	benID := ""
+	for _, p := range view.Participants {
+		if p.Name == "Ben" {
+			benID = p.ID
+		}
+		if p.Weight != 1 {
+			t.Fatalf("default weight = %v, want 1", p.Weight)
+		}
+	}
+	if benID == "" {
+		t.Fatal("Ben not found")
+	}
+
+	weight := 3.0
+	if err := svc.SetParticipant(ctx, id, "ben", benID, &weight, nil); kindOf(t, err) != app.KindForbidden {
+		t.Fatalf("non-moderator weight change = %v, want forbidden", err)
+	}
+	if err := svc.SetParticipant(ctx, id, "ana", benID, &weight, nil); err != nil {
+		t.Fatalf("SetParticipant weight: %v", err)
+	}
+	if err := svc.Reveal(ctx, id, "ana"); err != nil {
+		t.Fatalf("Reveal: %v", err)
+	}
+	view, _ = svc.State(ctx, id, "ana")
+	if view.Stats == nil || view.Stats.Average != 5.75 || view.Stats.WeightSum != 4 {
+		t.Fatalf("weighted stats = %+v, want avg 5.75 sum 4", view.Stats)
+	}
+
+	role := "watcher"
+	if err := svc.SetParticipant(ctx, id, "ana", benID, nil, &role); err != nil {
+		t.Fatalf("SetParticipant watcher: %v", err)
+	}
+	if err := svc.Vote(ctx, id, "ben", "5"); kindOf(t, err) != app.KindForbidden {
+		t.Fatalf("watcher vote = %v, want forbidden", err)
+	}
+	view, _ = svc.State(ctx, id, "ben")
+	if !view.IsWatcher || view.VoterCount != 1 || view.WatcherCount != 1 {
+		t.Fatalf("watcher view = %+v", view)
+	}
+	if view.Participants[1].Vote != "" {
+		t.Fatalf("watcher vote not cleared: %+v", view.Participants[1])
+	}
+
+	role = "watcher"
+	if err := svc.SetParticipant(ctx, id, "ana", view.Participants[0].ID, nil, &role); kindOf(t, err) != app.KindInvalid {
+		t.Fatalf("moderator as watcher = %v, want invalid", err)
+	}
+
+	if err := svc.SetParticipant(ctx, id, "ana", benID, &weight, nil); err != nil {
+		t.Fatalf("restore weight: %v", err)
+	}
+	if err := svc.SetTopic(ctx, id, "ana", "Next topic", "fibonacci"); err != nil {
+		t.Fatalf("SetTopic: %v", err)
+	}
+	view, _ = svc.State(ctx, id, "ana")
+	for _, p := range view.Participants {
+		if p.Weight != 1 {
+			t.Fatalf("weight not reset for new topic: %+v", p)
+		}
+	}
+	if view.Participants[1].Role != "watcher" {
+		t.Fatalf("watcher role should persist across topics: %+v", view.Participants[1])
+	}
+
+	if err := svc.JoinWithRole(ctx, id, "cat", "Cat", "watcher"); err != nil {
+		t.Fatalf("JoinWithRole watcher: %v", err)
+	}
+	view, _ = svc.State(ctx, id, "cat")
+	if !view.IsWatcher {
+		t.Fatalf("join as watcher not applied: %+v", view)
+	}
+}
+
 func TestUnknownRoom(t *testing.T) {
 	svc := newService()
 	if _, err := svc.State(context.Background(), "missing", ""); kindOf(t, err) != app.KindNotFound {

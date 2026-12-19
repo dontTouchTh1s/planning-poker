@@ -15,6 +15,7 @@
   let lastNumericOwn = null;
   let joinDismissed = false;
   let shareBase = window.location.origin;
+  let participantTarget = null;
 
   function selfParticipant() {
     if (!state) return null;
@@ -27,10 +28,40 @@
     return !!(state && state.isModerator);
   }
 
+  function isWatcher() {
+    return !!(state && state.isWatcher);
+  }
+
   function fmt(value) {
     if (typeof value !== "number" || !isFinite(value)) return "—";
     if (Number.isInteger(value)) return String(value);
     return String(Math.round(value * 100) / 100);
+  }
+
+  function fmtWeight(value) {
+    const n = typeof value === "number" && isFinite(value) ? value : 1;
+    return (Math.round(n * 100) / 100).toString();
+  }
+
+  function hasCustomWeights() {
+    if (!state) return false;
+    return state.participants.some(function (p) {
+      return !p.isWatcher && Math.abs((p.weight || 1) - 1) > 0.001;
+    });
+  }
+
+  function eyeIcon() {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", "M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z");
+    const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    circle.setAttribute("cx", "12");
+    circle.setAttribute("cy", "12");
+    circle.setAttribute("r", "3.2");
+    svg.append(path, circle);
+    return svg;
   }
 
   function showNotFound() {
@@ -123,6 +154,46 @@
     el.hidden = !message;
   }
 
+  function weightLabel() {
+    const slider = $("participant-weight");
+    const value = parseFloat(slider.value);
+    $("participant-weight-value").textContent = fmtWeight(value) + "×";
+    const wrap = slider.closest(".slider");
+    if (wrap) {
+      const pct = ((value - 0.1) / (10 - 0.1)) * 100;
+      wrap.style.setProperty("--_start", "0%");
+      wrap.style.setProperty("--_end", Math.max(0, 100 - pct) + "%");
+    }
+  }
+
+  function participantRoleLabel() {
+    const watching = $("participant-watcher").checked;
+    $("participant-role-label").textContent = watching ? "Watcher" : "Voter";
+    $("participant-weight").disabled = watching;
+    $("participant-weight-value").classList.toggle("is-disabled", watching);
+    document.querySelectorAll(".weight-preset").forEach(function (button) {
+      button.disabled = watching;
+    });
+  }
+
+  function openParticipantDialog(p) {
+    participantTarget = p.id;
+    setTextError("participant-error", "");
+    $("participant-title").textContent = "Settings for " + (p.name || "Anonymous");
+    $("participant-name").textContent = p.name || "Anonymous";
+    const avatar = $("participant-avatar");
+    avatar.className = "avatar " + PP.avatarClass(p.name);
+    avatar.textContent = PP.initials(p.name);
+    const slider = $("participant-weight");
+    const weight = typeof p.weight === "number" ? p.weight : 1;
+    slider.value = String(Math.min(10, Math.max(0.1, weight)));
+    $("participant-watcher").checked = !!p.isWatcher;
+    $("participant-watcher").disabled = !!p.isModerator;
+    weightLabel();
+    participantRoleLabel();
+    openDialog("participant-dialog");
+  }
+
   function maybePromptJoin() {
     if (!state) return;
     const joined = !!selfParticipant();
@@ -146,14 +217,20 @@
 
     const stats = state.stats;
     const hasNumeric = !!(stats && stats.count > 0);
+    const weighted = hasCustomWeights();
     $("avg-block").hidden = !hasNumeric;
     $("avg").textContent = hasNumeric ? fmt(stats.average) : "";
+    document.querySelector(".avg-label").textContent = weighted
+      ? "weighted average"
+      : "average";
 
     const counts = {};
     state.participants.forEach(function (p) {
-      if (!p.hasVoted) return;
+      if (!p.hasVoted || p.isWatcher) return;
       const key = p.vote || "—";
-      counts[key] = (counts[key] || 0) + 1;
+      if (!counts[key]) counts[key] = { count: 0, weight: 0 };
+      counts[key].count += 1;
+      counts[key].weight += typeof p.weight === "number" ? p.weight : 1;
     });
 
     const keys = Object.keys(counts).sort(function (a, b) {
@@ -175,14 +252,21 @@
       return;
     }
     keys.forEach(function (key) {
+      const entry = counts[key];
       const chip = document.createElement("span");
       chip.className = "chip";
       const value = document.createElement("strong");
       value.textContent = key;
       const count = document.createElement("span");
       count.className = "chip-count";
-      count.textContent = "× " + counts[key];
+      count.textContent = "× " + entry.count;
       chip.append(value, count);
+      if (weighted) {
+        const weight = document.createElement("span");
+        weight.className = "chip-weight";
+        weight.textContent = "Σ " + fmtWeight(entry.weight) + "×";
+        chip.appendChild(weight);
+      }
       dist.appendChild(chip);
     });
   }
@@ -192,11 +276,17 @@
     seat.className = "seat";
     if (p.isSelf) seat.classList.add("is-self");
     if (p.isModerator) seat.classList.add("is-host");
+    if (p.isWatcher) seat.classList.add("is-watcher");
 
     const card = document.createElement("div");
     card.className = "mini-card";
-    if (p.hasVoted) card.classList.add("voted");
-    if (state.revealed) {
+    if (p.isWatcher) {
+      card.classList.add("watcher");
+      card.appendChild(eyeIcon());
+    } else if (p.hasVoted) {
+      card.classList.add("voted");
+    }
+    if (state.revealed && !p.isWatcher) {
       card.classList.add("revealed");
       const value = document.createElement("span");
       value.className = "mini-value";
@@ -212,7 +302,29 @@
     name.className = "seat-name";
     name.textContent = p.name || "Anonymous";
 
-    seat.append(card, avatar, name);
+    const weight = document.createElement(isModerator() ? "button" : "span");
+    weight.className = "weight-chip";
+    if (p.isWatcher) {
+      weight.classList.add("is-watcher");
+      weight.textContent = "watching";
+    } else {
+      weight.textContent = fmtWeight(p.weight) + "×";
+    }
+    if (isModerator()) {
+      weight.type = "button";
+      weight.title = "Change vote weight and role";
+      weight.setAttribute(
+        "aria-label",
+        "Change settings for " + (p.name || "Anonymous")
+      );
+      weight.addEventListener("click", function () {
+        openParticipantDialog(p);
+      });
+    } else {
+      weight.title = p.isWatcher ? "Watcher" : "Vote weight";
+    }
+
+    seat.append(card, avatar, name, weight);
     return seat;
   }
 
@@ -235,10 +347,23 @@
     const self = selfParticipant();
     const own = self ? self.vote : "";
     const joined = !!self;
+    const watching = isWatcher();
     const cards = $("deck");
     const numeric = $("numeric");
     const hours = $("hours");
     const hoursBtn = $("hours-btn");
+
+    $("deck-area").classList.toggle("is-watcher", watching);
+    $("watcher-panel").hidden = !watching;
+    $("deck-title").hidden = watching;
+    $("deck-hint").hidden = watching;
+
+    if (watching) {
+      cards.hidden = true;
+      cards.replaceChildren();
+      numeric.hidden = true;
+      return;
+    }
 
     if (state.numeric) {
       $("deck-title").textContent = "Enter your estimate";
@@ -321,31 +446,34 @@
     const showRoleHint = !!self && !mod;
     if (showRoleHint) {
       roleHint.hidden = false;
-      roleHint.textContent =
-        "The facilitator reveals the cards and starts new voting topics.";
+      roleHint.textContent = isWatcher()
+        ? "You’re watching this room. The facilitator controls voting and weights."
+        : "The facilitator reveals the cards, starts topics, and can adjust vote weights.";
     } else {
       roleHint.hidden = true;
       roleHint.textContent = "";
     }
     document.querySelector(".round-controls").hidden = !mod && !showRoleHint;
 
-    const total = state.participants.length;
+    const voters = state.voterCount || 0;
+    const watchers = state.watcherCount || 0;
+    const watcherNote = watchers > 0 ? " · " + watchers + " watching" : "";
     if (state.revealed) {
       $("table-status").textContent = "Results";
       const stats = state.stats;
       $("table-sub").textContent =
         stats && stats.count > 0
-          ? "min " + fmt(stats.min) + " · max " + fmt(stats.max)
-          : total + (total === 1 ? " player" : " players");
+          ? "min " + fmt(stats.min) + " · max " + fmt(stats.max) + watcherNote
+          : voters + (voters === 1 ? " voter" : " voters") + watcherNote;
     } else {
       $("table-status").textContent =
-        total > 0 && state.votedCount === total
+        voters > 0 && state.votedCount === voters
           ? "All votes are in"
           : "Waiting for players’ votes…";
       $("table-sub").textContent =
-        total === 0
-          ? "No players yet — share the invite link."
-          : state.votedCount + " of " + total + " voted";
+        voters === 0
+          ? "No voters yet — share the invite link."
+          : state.votedCount + " of " + voters + " voters voted" + watcherNote;
     }
 
     const justRevealed = state.revealed && !lastRevealed;
@@ -397,8 +525,12 @@
     const button = $("join-form").querySelector('button[type="submit"]');
     button.disabled = true;
     try {
+      const roleInput = document.querySelector(
+        'input[name="join-role"]:checked'
+      );
       await post("/api/rooms/" + encodeURIComponent(roomId) + "/join", {
         name: name,
+        role: roleInput ? roleInput.value : "voter",
       });
       $("join-dialog").close();
       joinDismissed = false;
@@ -561,6 +693,41 @@
       input.focus();
       input.select();
       PP.toast("Copy failed — the link is selected, press ⌘C or Ctrl+C.", "error");
+    }
+  });
+
+  $("participant-weight").addEventListener("input", weightLabel);
+  $("participant-watcher").addEventListener("change", participantRoleLabel);
+
+  document.querySelectorAll(".weight-preset").forEach(function (button) {
+    button.addEventListener("click", function () {
+      $("participant-weight").value = button.getAttribute("data-weight");
+      weightLabel();
+    });
+  });
+
+  $("participant-dialog").addEventListener("close", function () {
+    participantTarget = null;
+  });
+
+  $("participant-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (!participantTarget) return;
+    setTextError("participant-error", "");
+    const weight = parseFloat($("participant-weight").value);
+    const role = $("participant-watcher").checked ? "watcher" : "voter";
+    const button = $("participant-form").querySelector('button[type="submit"]');
+    button.disabled = true;
+    const payload = { participantId: participantTarget, role: role };
+    if (role !== "watcher") payload.weight = weight;
+    try {
+      await post("/api/rooms/" + encodeURIComponent(roomId) + "/participant", payload);
+      $("participant-dialog").close();
+      PP.toast("Participant settings saved.", "success");
+    } catch (err) {
+      setTextError("participant-error", err.message);
+    } finally {
+      button.disabled = false;
     }
   });
 

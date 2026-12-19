@@ -51,6 +51,47 @@ func TestRoomViewHidesUnrevealedVotes(t *testing.T) {
 	}
 }
 
+func TestWeightedStatsAndWatchers(t *testing.T) {
+	rm := testRoom()
+	rm.Revealed = true
+	ana := rm.Participants["aaaaaaaaaa"]
+	ben := rm.Participants["bbbbbbbbbb"]
+	ana.Weight = 3
+	ben.Weight = 1
+
+	view := BuildView(rm, "ana-hash")
+	if view.Stats == nil {
+		t.Fatal("missing stats")
+	}
+	if view.Stats.Average != 7.25 {
+		t.Fatalf("weighted average = %v, want 7.25", view.Stats.Average)
+	}
+	if view.Stats.UnweightedAverage != 6.5 {
+		t.Fatalf("unweighted average = %v, want 6.5", view.Stats.UnweightedAverage)
+	}
+	if view.VoterCount != 2 || view.WatcherCount != 0 {
+		t.Fatalf("counts = voters %d watchers %d", view.VoterCount, view.WatcherCount)
+	}
+	for _, p := range view.Participants {
+		if p.Weight != ana.Weight && p.Weight != ben.Weight {
+			t.Fatalf("weight missing in view: %+v", p)
+		}
+	}
+
+	ben.Role = RoleWatcher
+	ben.Vote = ""
+	view = BuildView(rm, "ben-hash")
+	if !view.IsWatcher {
+		t.Fatal("expected viewer to be flagged as watcher")
+	}
+	if view.VoterCount != 1 || view.WatcherCount != 1 || view.VotedCount != 1 {
+		t.Fatalf("unexpected counts after watcher: %+v", view)
+	}
+	if view.Stats == nil || view.Stats.Average != 8 {
+		t.Fatalf("watcher affected stats: %+v", view.Stats)
+	}
+}
+
 func TestValidateVote(t *testing.T) {
 	if err := ValidateVote("fibonacci", "8"); err != nil {
 		t.Fatalf("valid card rejected: %v", err)

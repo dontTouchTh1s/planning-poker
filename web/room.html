@@ -6,6 +6,7 @@
   <title>Planning Poker</title>
   <meta name="theme-color" content="#ffffff" />
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/vendor/beer-scoped.min.css" />
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body class="room-body">
@@ -78,7 +79,16 @@
       <p id="role-hint" class="role-hint" hidden></p>
     </div>
 
-    <section class="deck-area">
+    <section id="deck-area" class="deck-area">
+      <div id="watcher-panel" class="watcher-panel" hidden>
+        <span class="watcher-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>
+        </span>
+        <div>
+          <h2>You&rsquo;re watching</h2>
+          <p>You can follow the room and see results, but you can&rsquo;t cast a vote.</p>
+        </div>
+      </div>
       <h2 id="deck-title" class="deck-title">Choose your card</h2>
       <div id="deck" class="deck" role="group" aria-label="Choose your card"></div>
       <div id="numeric" class="numeric" hidden>
@@ -105,6 +115,23 @@
         <span>Your name</span>
         <input id="join-name" maxlength="40" placeholder="Your name" autocomplete="off" required />
       </label>
+      <fieldset class="role-choice">
+        <legend>How are you joining?</legend>
+        <label class="role-option">
+          <input type="radio" name="join-role" value="voter" checked />
+          <span>
+            <strong>Voter</strong>
+            <small>Cast an estimate and get a weighted card.</small>
+          </span>
+        </label>
+        <label class="role-option">
+          <input type="radio" name="join-role" value="watcher" />
+          <span>
+            <strong>Watcher</strong>
+            <small>Follow the discussion without voting.</small>
+          </span>
+        </label>
+      </fieldset>
       <p id="join-error" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button type="button" class="btn ghost" data-close="join-dialog">Not now</button>
@@ -149,6 +176,55 @@
       <p id="rename-error" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button type="button" class="btn ghost" data-close="rename-dialog">Cancel</button>
+        <button type="submit" class="btn primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="participant-dialog" class="dialog">
+    <form id="participant-form">
+      <h2 id="participant-title">Participant settings</h2>
+      <p class="dialog-text">Only the facilitator can change vote weight and role.</p>
+      <div id="participant-summary" class="participant-summary">
+        <span id="participant-avatar" class="avatar" aria-hidden="true"></span>
+        <div>
+          <strong id="participant-name">Participant</strong>
+          <small id="participant-role-label" class="muted">Voter</small>
+        </div>
+      </div>
+      <div class="field">
+        <span>Vote weight</span>
+        <div class="weight-row">
+          <div class="m3 light weight-slider">
+            <div class="slider">
+              <input id="participant-weight" type="range" min="0.1" max="10" step="0.1" value="1" />
+              <span></span>
+            </div>
+          </div>
+          <output id="participant-weight-value" class="weight-value">1.0&times;</output>
+        </div>
+        <div class="weight-presets" role="group" aria-label="Weight presets">
+          <button type="button" class="weight-preset" data-weight="0.5">0.5&times;</button>
+          <button type="button" class="weight-preset" data-weight="1">1&times;</button>
+          <button type="button" class="weight-preset" data-weight="2">2&times;</button>
+          <button type="button" class="weight-preset" data-weight="3">3&times;</button>
+          <button type="button" class="weight-preset" data-weight="5">5&times;</button>
+        </div>
+        <p class="field-hint">Weights apply to the current topic and affect the weighted average.</p>
+      </div>
+      <label class="m3 light switch-row">
+        <span class="switch-copy">
+          <strong>Watcher only</strong>
+          <small>Watchers are present but cannot cast a vote.</small>
+        </span>
+        <span class="switch">
+          <input id="participant-watcher" type="checkbox" />
+          <span></span>
+        </span>
+      </label>
+      <p id="participant-error" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" data-close="participant-dialog">Cancel</button>
         <button type="submit" class="btn primary">Save</button>
       </div>
     </form>

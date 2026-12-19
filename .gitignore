@@ -2,3 +2,5 @@
 /planningpoker
 /data/
 .DS_Store
+.planning-poker.pid
+.planning-poker.log

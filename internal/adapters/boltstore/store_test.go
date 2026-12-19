@@ -79,6 +79,81 @@ func TestStoreRoundTrip(t *testing.T) {
 	}
 }
 
+func TestStoreRoundTripsWeightsAndRoles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rooms.db")
+	st, err := Open(path, system.IDGenerator{})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	rm := testRoom()
+	for _, p := range rm.Participants {
+		if p.Name == "Ana" {
+			p.Weight = 3.5
+		} else {
+			p.Role = domain.RoleWatcher
+			p.Vote = ""
+			p.Weight = 2
+		}
+	}
+	if err := st.Save(context.Background(), rm); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	reopened, err := Open(path, system.IDGenerator{})
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer reopened.Close()
+	rooms, err := reopened.Load(context.Background(), time.Now())
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(rooms) != 1 {
+		t.Fatalf("got %d rooms, want 1", len(rooms))
+	}
+	for _, p := range rooms[0].Participants {
+		switch p.Name {
+		case "Ana":
+			if p.Weight != 3.5 || p.Role != domain.RoleVoter {
+				t.Fatalf("Ana mismatch: %+v", p)
+			}
+		case "Ben":
+			if p.Weight != 2 || p.Role != domain.RoleWatcher || p.Vote != "" {
+				t.Fatalf("Ben mismatch: %+v", p)
+			}
+		}
+	}
+}
+
+func TestDecodeLegacyV1RecordDefaultsWeightsAndRoles(t *testing.T) {
+	st := &Store{ids: system.IDGenerator{}}
+	record := persistedRoom{
+		Version:      1,
+		ID:           platform.RandomString(16),
+		Name:         "Room",
+		Topic:        "Topic",
+		Deck:         "fibonacci",
+		ModeratorID:  "missing",
+		LastActivity: time.Now(),
+		Participants: []persistedParticipant{
+			{ID: platform.RandomString(10), Name: "Ana", Vote: "8", TokenHash: platform.HashToken("ana")},
+		},
+	}
+	room, expired := st.toDomain(&record, time.Now())
+	if room == nil || expired {
+		t.Fatalf("legacy room rejected")
+	}
+	p := room.Participants[room.ModeratorID]
+	if p == nil {
+		t.Fatal("participant missing")
+	}
+	if p.Weight != domain.DefaultWeight || p.Role != domain.RoleVoter {
+		t.Fatalf("legacy defaults missing: %+v", p)
+	}
+}
+
 func TestStorePrunesExpiredRooms(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "rooms.db")
 	st, err := Open(path, system.IDGenerator{})

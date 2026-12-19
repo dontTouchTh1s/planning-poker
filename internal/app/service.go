@@ -134,13 +134,23 @@ func (s *Service) CreateRoom(ctx context.Context, in CreateRoomInput) (string, e
 	return room.ID, nil
 }
 
-// Join seats the viewer, creating or renaming their participant record.
+// Join seats the viewer as a voter, creating or renaming their record.
 func (s *Service) Join(ctx context.Context, roomID, viewerHash, name string) error {
+	return s.JoinWithRole(ctx, roomID, viewerHash, name, string(domain.RoleVoter))
+}
+
+// JoinWithRole seats the viewer as a voter or watcher, creating or updating
+// their participant record. Joining as a watcher clears any existing vote.
+func (s *Service) JoinWithRole(ctx context.Context, roomID, viewerHash, name, roleValue string) error {
 	rs := s.getRoom(roomID)
 	if rs == nil {
 		return notFound("room not found")
 	}
 	name = domain.CleanName(name)
+	if roleValue != "" && roleValue != string(domain.RoleVoter) && roleValue != string(domain.RoleWatcher) {
+		return invalid("role must be voter or watcher")
+	}
+	role := domain.NormalizeRole(roleValue)
 
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
@@ -151,6 +161,18 @@ func (s *Service) Join(ctx context.Context, roomID, viewerHash, name string) err
 		if name != "" {
 			p.Name = name
 		}
+		if p.Role != role {
+			if p.ID == rs.room.ModeratorID && role == domain.RoleWatcher {
+				return invalid("the facilitator must remain a voter")
+			}
+			if p.Vote != "" {
+				rs.room.Revealed = false
+			}
+			p.Role = role
+			if p.IsWatcher() {
+				p.Vote = ""
+			}
+		}
 	} else {
 		if len(rs.room.Participants) >= domain.MaxParticipants {
 			return conflict(fmt.Sprintf("this room is full (%d players max)", domain.MaxParticipants))
@@ -158,6 +180,7 @@ func (s *Service) Join(ctx context.Context, roomID, viewerHash, name string) err
 		rs.room.AddParticipant(&domain.Participant{
 			ID:        s.ids.NewParticipantID(),
 			Name:      name,
+			Role:      role,
 			TokenHash: viewerHash,
 		})
 	}
@@ -186,6 +209,9 @@ func (s *Service) Vote(ctx context.Context, roomID, viewerHash, value string) er
 	p := rs.room.ParticipantByToken(viewerHash)
 	if p == nil {
 		return forbidden("join the room before voting")
+	}
+	if p.IsWatcher() {
+		return forbidden("watchers cannot vote")
 	}
 	if val != "" {
 		if err := domain.ValidateVote(rs.room.Deck, val); err != nil {
@@ -233,8 +259,71 @@ func (s *Service) SetTopic(ctx context.Context, roomID, viewerHash, topic, deckI
 		room.Topic = topic
 		room.Deck = deckID
 		room.ClearVotes()
+		room.ResetWeights()
 		room.Revealed = false
 	})
+}
+
+// SetParticipant updates a participant's vote weight and/or role. Only the
+// facilitator may call it. A nil field leaves the existing value unchanged.
+func (s *Service) SetParticipant(ctx context.Context, roomID, viewerHash, participantID string, weight *float64, roleValue *string) error {
+	if participantID == "" || !domain.ValidParticipantID(participantID) {
+		return invalid("unknown participant")
+	}
+	if weight != nil {
+		if err := domain.ValidateWeight(*weight); err != nil {
+			return invalid(err.Error())
+		}
+	}
+	var role domain.Role
+	if roleValue != nil {
+		if *roleValue != string(domain.RoleVoter) && *roleValue != string(domain.RoleWatcher) {
+			return invalid("role must be voter or watcher")
+		}
+		role = domain.Role(*roleValue)
+	}
+
+	rs := s.getRoom(roomID)
+	if rs == nil {
+		return notFound("room not found")
+	}
+
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	if rs.closed {
+		return notFound("room not found")
+	}
+	if !rs.room.IsModerator(viewerHash) {
+		return forbidden("only the facilitator can do that")
+	}
+	p := rs.room.Participants[participantID]
+	if p == nil {
+		return notFound("participant not found")
+	}
+	if roleValue != nil && p.ID == rs.room.ModeratorID && role == domain.RoleWatcher {
+		return invalid("the facilitator must remain a voter")
+	}
+	if weight != nil {
+		p.Weight = domain.NormalizeWeight(*weight)
+	}
+	if roleValue != nil {
+		if p.Role != role {
+			if p.Vote != "" {
+				rs.room.Revealed = false
+			}
+			p.Role = role
+			if p.IsWatcher() {
+				p.Vote = ""
+			}
+		}
+	}
+	rs.room.Touch(s.clock.Now())
+	if err := s.repo.Save(ctx, rs.room); err != nil {
+		log.Printf("saving room %s after participant update: %v", rs.room.ID, err)
+		return internalErr("could not save the room state", err)
+	}
+	rs.broadcast()
+	return nil
 }
 
 // Rename changes the room name.
