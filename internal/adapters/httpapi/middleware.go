@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-func securityHeaders(next http.Handler) http.Handler {
+func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
@@ -24,6 +24,9 @@ func securityHeaders(next http.Handler) http.Handler {
 			"default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; "+
 				"form-action 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; "+
 				"connect-src 'self'; font-src 'self'")
+		if r.TLS != nil {
+			h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -31,7 +34,7 @@ func securityHeaders(next http.Handler) http.Handler {
 func (s *Server) apiGuard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/") {
-			if !s.limiter.allow(clientIP(r)) {
+			if !s.limiter.allow(s.clientIP(r)) {
 				w.Header().Set("Retry-After", "2")
 				writeErr(w, http.StatusTooManyRequests, "too many requests, slow down")
 				return
@@ -43,6 +46,10 @@ func (s *Server) apiGuard(next http.Handler) http.Handler {
 				}
 				if !sameOrigin(r) {
 					writeErr(w, http.StatusForbidden, "cross-origin request blocked")
+					return
+				}
+				if !s.validCSRF(r) {
+					writeErr(w, http.StatusForbidden, "invalid csrf token")
 					return
 				}
 			}
@@ -83,7 +90,17 @@ func sameOrigin(r *http.Request) bool {
 	return true
 }
 
-func clientIP(r *http.Request) string {
+func (s *Server) clientIP(r *http.Request) string {
+	if s.trustProxy {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			if first := strings.TrimSpace(strings.Split(xff, ",")[0]); first != "" {
+				return first
+			}
+		}
+		if real := strings.TrimSpace(r.Header.Get("X-Real-IP")); real != "" {
+			return real
+		}
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
@@ -133,5 +150,34 @@ func (l *rateLimiter) cleanup(olderThan time.Duration) {
 		if b.last.Before(cutoff) {
 			delete(l.clients, key)
 		}
+	}
+}
+
+type connLimiter struct {
+	mu     sync.Mutex
+	counts map[string]int
+	max    int
+}
+
+func newConnLimiter(max int) *connLimiter {
+	return &connLimiter{counts: map[string]int{}, max: max}
+}
+
+func (l *connLimiter) acquire(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.counts[key] >= l.max {
+		return false
+	}
+	l.counts[key]++
+	return true
+}
+
+func (l *connLimiter) release(key string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.counts[key]--
+	if l.counts[key] <= 0 {
+		delete(l.counts, key)
 	}
 }

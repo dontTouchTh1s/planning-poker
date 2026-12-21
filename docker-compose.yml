@@ -1,0 +1,27 @@
+services:
+  planning-poker:
+    build:
+      context: .
+      args:
+        VERSION: ${VERSION:-dev}
+        COMMIT: ${COMMIT:-none}
+        DATE: ${DATE:-unknown}
+    image: planning-poker:local
+    ports:
+      - "8080:8080"
+    environment:
+      PP_ADDR: ":8080"
+      PP_DB_PATH: "/data/planning-poker.db"
+      PP_LOG_LEVEL: "${PP_LOG_LEVEL:-info}"
+    volumes:
+      - pp-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/app/planning-poker", "healthcheck"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  pp-data:

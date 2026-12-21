@@ -14,6 +14,7 @@ type RoomRepository interface {
 	Save(ctx context.Context, room *domain.Room) error
 	Delete(ctx context.Context, ids []string) error
 	Load(ctx context.Context, now time.Time) ([]*domain.Room, error)
+	Ping(ctx context.Context) error
 	Close() error
 }
 

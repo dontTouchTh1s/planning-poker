@@ -38,6 +38,8 @@ func (m *memRepo) Load(_ context.Context, _ time.Time) ([]*domain.Room, error) {
 	return rooms, nil
 }
 
+func (m *memRepo) Ping(_ context.Context) error { return nil }
+
 func (m *memRepo) Close() error { return nil }
 
 var _ ports.RoomRepository = (*memRepo)(nil)

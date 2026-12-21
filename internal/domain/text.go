@@ -9,6 +9,9 @@ import (
 // SanitizeText collapses whitespace, strips control characters and truncates
 // the result to max runes.
 func SanitizeText(s string, max int) string {
+	if max <= 0 {
+		return ""
+	}
 	s = strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return ' '

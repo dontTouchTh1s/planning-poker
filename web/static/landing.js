@@ -33,12 +33,16 @@
     try {
       const res = await fetch("/api/rooms", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRF-Token": PP.csrfToken(),
+        },
         body: JSON.stringify({
           name: name,
           roomName: $("room-name").value.trim(),
           topic: $("topic").value.trim(),
           deck: $("deck").value,
+          passcode: $("passcode").value.trim(),
         }),
       });
 
@@ -50,6 +54,14 @@
       }
 
       const data = await res.json();
+      if (data.id && data.recoveryCode) {
+        try {
+          localStorage.setItem("pp_recovery_" + data.id, data.recoveryCode);
+          sessionStorage.setItem("pp_show_recovery", data.id);
+        } catch (_) {
+          /* storage may be unavailable in private contexts */
+        }
+      }
       window.location.href = "/" + encodeURIComponent(data.id);
     } catch (err) {
       showError(err.message || "Could not create the game.");

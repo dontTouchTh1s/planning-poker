@@ -14,6 +14,8 @@ type Stats struct {
 	Max               float64 `json:"max"`
 	Count             int     `json:"count"`
 	WeightSum         float64 `json:"weightSum"`
+	StdDev            float64 `json:"stdDev"`
+	Confidence        float64 `json:"confidence"`
 }
 
 func computeStats(room *Room) *Stats {
@@ -46,12 +48,35 @@ func computeStats(room *Room) *Stats {
 		}
 	}
 	count := float64(len(values))
+	mean := rawSum / count
+	var sumSquares float64
+	for _, v := range values {
+		diff := v - mean
+		sumSquares += diff * diff
+	}
+	stdDev := math.Sqrt(sumSquares / count)
+	confidence := 1.0
+	if count > 1 {
+		if mean > 0 {
+			confidence = 1 - stdDev/mean
+		} else if stdDev > 0 {
+			confidence = 0
+		}
+	}
+	if confidence < 0 {
+		confidence = 0
+	}
+	if confidence > 1 {
+		confidence = 1
+	}
 	return &Stats{
 		Average:           math.Round((weightedSum/weightSum)*100) / 100,
-		UnweightedAverage: math.Round((rawSum/count)*100) / 100,
+		UnweightedAverage: math.Round(mean*100) / 100,
 		Min:               min,
 		Max:               max,
 		Count:             len(values),
 		WeightSum:         math.Round(weightSum*100) / 100,
+		StdDev:            math.Round(stdDev*100) / 100,
+		Confidence:        math.Round(confidence*100) / 100,
 	}
 }

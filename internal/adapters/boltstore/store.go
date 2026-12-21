@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -20,7 +20,7 @@ import (
 	"planningpoker/internal/ports"
 )
 
-const schemaVersion = 2
+const schemaVersion = 3
 
 var (
 	roomsBucket = []byte("rooms")
@@ -44,8 +44,14 @@ type persistedRoom struct {
 	Topic        string                 `json:"topic"`
 	Deck         string                 `json:"deck"`
 	Revealed     bool                   `json:"revealed"`
+	Locked       bool                   `json:"locked,omitempty"`
+	PasscodeHash string                 `json:"passcodeHash,omitempty"`
+	RecoveryHash string                 `json:"recoveryHash,omitempty"`
 	ModeratorID  string                 `json:"moderatorId"`
 	Participants []persistedParticipant `json:"participants"`
+	Queue        []string               `json:"queue,omitempty"`
+	History      []domain.RoundResult   `json:"history,omitempty"`
+	TimerEndsAt  time.Time              `json:"timerEndsAt,omitempty"`
 	LastActivity time.Time              `json:"lastActivity"`
 }
 
@@ -103,6 +109,11 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
+// Ping reports whether the database is open and readable.
+func (s *Store) Ping(_ context.Context) error {
+	return s.db.View(func(*bolt.Tx) error { return nil })
+}
+
 // Save persists the current state of room.
 func (s *Store) Save(_ context.Context, room *domain.Room) error {
 	record := snapshot(room)
@@ -153,7 +164,7 @@ func (s *Store) Load(_ context.Context, now time.Time) ([]*domain.Room, error) {
 			}
 			record, err := decodePersistedRoom(key, value)
 			if err != nil {
-				log.Printf("skipping unreadable room %q: %v", key, err)
+				slog.Warn("skipping unreadable room", "room", string(key), "error", err)
 				stale = append(stale, string(key))
 				return nil
 			}
@@ -171,7 +182,7 @@ func (s *Store) Load(_ context.Context, now time.Time) ([]*domain.Room, error) {
 	}
 	if len(stale) > 0 {
 		if err := s.Delete(context.Background(), stale); err != nil {
-			log.Printf("could not remove %d stale room record(s): %v", len(stale), err)
+			slog.Warn("could not remove stale room records", "count", len(stale), "error", err)
 		}
 	}
 	return rooms, nil
@@ -217,8 +228,14 @@ func snapshot(room *domain.Room) persistedRoom {
 		Topic:        room.Topic,
 		Deck:         room.Deck,
 		Revealed:     room.Revealed,
+		Locked:       room.Locked,
+		PasscodeHash: room.PasscodeHash,
+		RecoveryHash: room.RecoveryHash,
 		ModeratorID:  room.ModeratorID,
 		Participants: participants,
+		Queue:        append([]string(nil), room.Queue...),
+		History:      append([]domain.RoundResult(nil), room.History...),
+		TimerEndsAt:  room.TimerEndsAt,
 		LastActivity: room.LastActivity,
 	}
 }
@@ -243,7 +260,33 @@ func (s *Store) toDomain(record *persistedRoom, now time.Time) (*domain.Room, bo
 	room := domain.NewRoom(name, topic, deckID)
 	room.ID = record.ID
 	room.Revealed = record.Revealed
+	room.Locked = record.Locked
+	room.PasscodeHash = sanitizeHash(record.PasscodeHash)
+	room.RecoveryHash = sanitizeHash(record.RecoveryHash)
 	room.LastActivity = lastActivity
+	if record.TimerEndsAt.After(now) {
+		maxEnd := now.Add(time.Duration(domain.MaxTimerSeconds) * time.Second)
+		if record.TimerEndsAt.After(maxEnd) {
+			room.TimerEndsAt = maxEnd
+		} else {
+			room.TimerEndsAt = record.TimerEndsAt
+		}
+	}
+	for _, raw := range record.Queue {
+		if len(room.Queue) >= domain.MaxQueue {
+			break
+		}
+		if t := domain.SanitizeText(raw, 120); t != "" {
+			room.Queue = append(room.Queue, t)
+		}
+	}
+	for _, saved := range record.History {
+		if len(room.History) >= domain.MaxHistory {
+			break
+		}
+		round := sanitizeRound(saved)
+		room.History = append(room.History, round)
+	}
 
 	for _, saved := range record.Participants {
 		if len(room.Order) >= domain.MaxParticipants {
@@ -295,4 +338,56 @@ func (s *Store) toDomain(record *persistedRoom, now time.Time) (*domain.Room, bo
 		room.ModeratorID = room.Order[0]
 	}
 	return room, now.Sub(room.LastActivity) > domain.RoomExpiry
+}
+func sanitizeHash(hash string) string {
+	if len(hash) < 20 || len(hash) > 128 {
+		return ""
+	}
+	for _, r := range hash {
+		if !(r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+			return ""
+		}
+	}
+	return hash
+}
+
+func sanitizeRound(saved domain.RoundResult) domain.RoundResult {
+	round := domain.RoundResult{
+		Topic:    domain.SanitizeText(saved.Topic, 120),
+		Deck:     domain.NormalizeDeckID(saved.Deck),
+		Revealed: saved.Revealed,
+		At:       saved.At,
+	}
+	if round.Topic == "" {
+		round.Topic = "Untitled topic"
+	}
+	if deck, ok := domain.Decks[round.Deck]; ok {
+		round.DeckName = deck.Name
+	}
+	if round.At.IsZero() {
+		round.At = time.Now().UTC()
+	}
+	for _, vote := range saved.Votes {
+		if len(round.Votes) >= domain.MaxParticipants {
+			break
+		}
+		name := domain.SanitizeText(vote.Name, 40)
+		if name == "" {
+			name = "Anonymous"
+		}
+		if err := domain.ValidateVote(round.Deck, vote.Vote); err != nil {
+			continue
+		}
+		round.Votes = append(round.Votes, domain.RoundVote{
+			ParticipantID: vote.ParticipantID,
+			Name:          name,
+			Vote:          vote.Vote,
+			Weight:        domain.NormalizeWeight(vote.Weight),
+		})
+	}
+	if saved.Stats != nil {
+		stats := *saved.Stats
+		round.Stats = &stats
+	}
+	return round
 }

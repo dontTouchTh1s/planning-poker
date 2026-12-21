@@ -23,7 +23,7 @@ jobs:
       - name: Vet
         run: go vet ./...
       - name: Test
-        run: go test ./...
+        run: go test -race ./...
 
   publish:
     name: Build and publish release
@@ -50,7 +50,9 @@ jobs:
               ext=".exe"
             fi
             mkdir -p "dist/$name"
-            GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "dist/$name/planning-poker${ext}" .
+            GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 go build -trimpath \
+              -ldflags="-s -w -X main.version=${GITHUB_REF_NAME#v} -X main.commit=${GITHUB_SHA} -X main.date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              -o "dist/$name/planning-poker${ext}" .
             cp README.md LICENSE CHANGELOG.md "dist/$name/"
             if [ "$os" = "windows" ]; then
               (cd dist && zip -qr "${name}.zip" "$name")
@@ -62,8 +64,21 @@ jobs:
       - name: Publish GitHub release
         run: |
           set -euo pipefail
+          notes_file="$(mktemp)"
+          awk -v version="${GITHUB_REF_NAME#v}" '
+            $0 ~ "^## \\[" version "\\]" { printing = 1; next }
+            printing && /^## \[/ { exit }
+            printing { print }
+          ' CHANGELOG.md > "$notes_file"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip --clobber
+            if [ -s "$notes_file" ]; then
+              gh release edit "$GITHUB_REF_NAME" --notes-file "$notes_file"
+            fi
+          elif [ -s "$notes_file" ]; then
+            gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip \
+              --title "Planning Poker $GITHUB_REF_NAME" \
+              --notes-file "$notes_file"
           else
             gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip \
               --title "Planning Poker $GITHUB_REF_NAME" \

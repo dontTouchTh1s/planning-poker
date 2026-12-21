@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 type ParticipantView struct {
 	ID          string  `json:"id"`
 	Name        string  `json:"name"`
@@ -13,21 +15,26 @@ type ParticipantView struct {
 }
 
 type RoomView struct {
-	ID           string            `json:"id"`
-	Name         string            `json:"name"`
-	Topic        string            `json:"topic"`
-	Deck         string            `json:"deck"`
-	DeckName     string            `json:"deckName"`
-	Cards        []string          `json:"cards"`
-	Numeric      bool              `json:"numeric"`
-	Revealed     bool              `json:"revealed"`
-	IsModerator  bool              `json:"isModerator"`
-	IsWatcher    bool              `json:"isWatcher"`
-	VotedCount   int               `json:"votedCount"`
-	VoterCount   int               `json:"voterCount"`
-	WatcherCount int               `json:"watcherCount"`
-	Participants []ParticipantView `json:"participants"`
-	Stats        *Stats            `json:"stats,omitempty"`
+	ID               string            `json:"id"`
+	Name             string            `json:"name"`
+	Topic            string            `json:"topic"`
+	Deck             string            `json:"deck"`
+	DeckName         string            `json:"deckName"`
+	Cards            []string          `json:"cards"`
+	Numeric          bool              `json:"numeric"`
+	Revealed         bool              `json:"revealed"`
+	IsModerator      bool              `json:"isModerator"`
+	IsWatcher        bool              `json:"isWatcher"`
+	VotedCount       int               `json:"votedCount"`
+	VoterCount       int               `json:"voterCount"`
+	WatcherCount     int               `json:"watcherCount"`
+	Locked           bool              `json:"locked"`
+	PasscodeRequired bool              `json:"passcodeRequired"`
+	Queue            []string          `json:"queue"`
+	History          []RoundResult     `json:"history"`
+	TimerEndsAt      *time.Time        `json:"timerEndsAt,omitempty"`
+	Participants     []ParticipantView `json:"participants"`
+	Stats            *Stats            `json:"stats,omitempty"`
 }
 
 // BuildView projects a room for a viewer identified by their token hash.
@@ -40,17 +47,25 @@ func BuildView(room *Room, viewerTokenHash string) RoomView {
 	}
 	self := room.ParticipantByToken(viewerTokenHash)
 	view := RoomView{
-		ID:           room.ID,
-		Name:         room.Name,
-		Topic:        room.Topic,
-		Deck:         room.Deck,
-		DeckName:     deck.Name,
-		Cards:        cards,
-		Numeric:      deck.Numeric,
-		Revealed:     room.Revealed,
-		IsModerator:  self != nil && self.ID == room.ModeratorID,
-		IsWatcher:    self != nil && self.IsWatcher(),
-		Participants: make([]ParticipantView, 0, len(room.Order)),
+		ID:               room.ID,
+		Name:             room.Name,
+		Topic:            room.Topic,
+		Deck:             room.Deck,
+		DeckName:         deck.Name,
+		Cards:            cards,
+		Numeric:          deck.Numeric,
+		Revealed:         room.Revealed,
+		IsModerator:      self != nil && self.ID == room.ModeratorID,
+		IsWatcher:        self != nil && self.IsWatcher(),
+		Locked:           room.Locked,
+		PasscodeRequired: room.PasscodeHash != "",
+		Queue:            append([]string{}, room.Queue...),
+		History:          append([]RoundResult{}, room.History...),
+		Participants:     make([]ParticipantView, 0, len(room.Order)),
+	}
+	if !room.TimerEndsAt.IsZero() {
+		t := room.TimerEndsAt
+		view.TimerEndsAt = &t
 	}
 	for _, pid := range room.Order {
 		p := room.Participants[pid]

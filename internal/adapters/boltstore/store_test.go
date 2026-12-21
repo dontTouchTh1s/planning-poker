@@ -3,6 +3,7 @@ package boltstore
 import (
 	"context"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -285,5 +286,147 @@ func TestPersistedRoomRepairsBadData(t *testing.T) {
 				t.Fatalf("valid vote lost: %q", p.Vote)
 			}
 		}
+	}
+}
+
+func TestStoreRoundTripsLifecycleFields(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rooms.db")
+	st, err := Open(path, system.IDGenerator{})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	rm := testRoom()
+	rm.Locked = true
+	rm.PasscodeHash = "passhash1234567890abcd"
+	rm.RecoveryHash = "recoveryhash1234567890abcd"
+	rm.Queue = []string{"Topic two", "Topic three"}
+	rm.TimerEndsAt = time.Now().UTC().Add(90 * time.Second).Truncate(time.Millisecond)
+	rm.AppendHistory(domain.RoundResult{
+		Topic:    "Checkout CTA",
+		Deck:     "fibonacci",
+		DeckName: "Fibonacci",
+		Revealed: true,
+		Votes: []domain.RoundVote{
+			{ParticipantID: "p1", Name: "Ana", Vote: "8", Weight: 1},
+			{ParticipantID: "p2", Name: "Ben", Vote: "5", Weight: 2},
+		},
+		Stats: &domain.Stats{Average: 6, UnweightedAverage: 6, Min: 5, Max: 8, Count: 2, WeightSum: 3, StdDev: 1.5, Confidence: 0.75},
+		At:    time.Now().UTC().Truncate(time.Millisecond),
+	})
+	if err := st.Save(context.Background(), rm); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	if err := st.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	reopened, err := Open(path, system.IDGenerator{})
+	if err != nil {
+		t.Fatalf("reopen: %v", err)
+	}
+	defer reopened.Close()
+	rooms, err := reopened.Load(context.Background(), time.Now())
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(rooms) != 1 {
+		t.Fatalf("got %d rooms, want 1", len(rooms))
+	}
+	got := rooms[0]
+	if !got.Locked || got.PasscodeHash != rm.PasscodeHash || got.RecoveryHash != rm.RecoveryHash {
+		t.Fatalf("lifecycle fields mismatch: %+v", got)
+	}
+	if len(got.Queue) != 2 || got.Queue[0] != "Topic two" || got.Queue[1] != "Topic three" {
+		t.Fatalf("queue mismatch: %+v", got.Queue)
+	}
+	if !got.TimerEndsAt.Equal(rm.TimerEndsAt) {
+		t.Fatalf("timer mismatch: got %v want %v", got.TimerEndsAt, rm.TimerEndsAt)
+	}
+	if len(got.History) != 1 {
+		t.Fatalf("history len = %d, want 1", len(got.History))
+	}
+	round := got.History[0]
+	if round.Topic != rm.History[0].Topic || round.DeckName != "Fibonacci" || len(round.Votes) != 2 || round.Stats == nil || round.Stats.Confidence != 0.75 {
+		t.Fatalf("history round mismatch: %+v", round)
+	}
+}
+
+func TestStoreSanitizesLifecycleDataOnLoad(t *testing.T) {
+	st := &Store{ids: system.IDGenerator{}}
+	now := time.Now().UTC()
+	record := persistedRoom{
+		Version:      schemaVersion,
+		ID:           platform.RandomString(16),
+		Name:         "Room",
+		Topic:        "Topic",
+		Deck:         "fibonacci",
+		ModeratorID:  "missing",
+		PasscodeHash: "not a valid hash!",
+		RecoveryHash: "short",
+		TimerEndsAt:  now.Add(24 * time.Hour),
+		LastActivity: now,
+		Participants: []persistedParticipant{
+			{ID: platform.RandomString(10), Name: "Ana", TokenHash: platform.HashToken("ana")},
+		},
+	}
+	for i := 0; i < domain.MaxQueue+5; i++ {
+		record.Queue = append(record.Queue, "  Topic  "+strconv.Itoa(i))
+	}
+	for i := 0; i < domain.MaxHistory+5; i++ {
+		record.History = append(record.History, domain.RoundResult{
+			Topic:    "  Old topic  ",
+			Deck:     "bogus",
+			DeckName: "Bogus",
+			Revealed: true,
+			Votes: []domain.RoundVote{
+				{ParticipantID: "x", Name: "", Vote: "8", Weight: 99},
+				{ParticipantID: "y", Name: "Ben", Vote: "not-a-vote", Weight: 1},
+			},
+			At: now,
+		})
+	}
+	room, expired := st.toDomain(&record, now)
+	if room == nil || expired {
+		t.Fatal("room rejected")
+	}
+	if room.PasscodeHash != "" || room.RecoveryHash != "" {
+		t.Fatalf("invalid hashes accepted: %q %q", room.PasscodeHash, room.RecoveryHash)
+	}
+	if !room.TimerEndsAt.After(now) || room.TimerEndsAt.After(now.Add(time.Duration(domain.MaxTimerSeconds)*time.Second)) {
+		t.Fatalf("timer not clamped: %v", room.TimerEndsAt)
+	}
+	if len(room.Queue) != domain.MaxQueue || room.Queue[0] != "Topic 0" {
+		t.Fatalf("queue not sanitized/capped: len=%d first=%q", len(room.Queue), room.Queue[0])
+	}
+	if len(room.History) != domain.MaxHistory {
+		t.Fatalf("history len = %d, want %d", len(room.History), domain.MaxHistory)
+	}
+	round := room.History[0]
+	if round.Topic != "Old topic" || round.Deck != domain.DefaultDeck || round.DeckName != "Fibonacci" {
+		t.Fatalf("round not sanitized: %+v", round)
+	}
+	if len(round.Votes) != 1 || round.Votes[0].Name != "Anonymous" || round.Votes[0].Weight != domain.MaxWeight {
+		t.Fatalf("round votes not sanitized: %+v", round.Votes)
+	}
+}
+
+func TestStoreDropsExpiredTimer(t *testing.T) {
+	st := &Store{ids: system.IDGenerator{}}
+	now := time.Now().UTC()
+	record := persistedRoom{
+		Version:      schemaVersion,
+		ID:           platform.RandomString(16),
+		Name:         "Room",
+		Topic:        "Topic",
+		Deck:         "fibonacci",
+		ModeratorID:  "missing",
+		TimerEndsAt:  now.Add(-time.Minute),
+		LastActivity: now,
+		Participants: []persistedParticipant{
+			{ID: platform.RandomString(10), Name: "Ana", TokenHash: platform.HashToken("ana")},
+		},
+	}
+	room, _ := st.toDomain(&record, now)
+	if room == nil || !room.TimerEndsAt.IsZero() {
+		t.Fatalf("expired timer kept: %v", room.TimerEndsAt)
 	}
 }

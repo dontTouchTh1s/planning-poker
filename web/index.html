@@ -4,11 +4,18 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Planning Poker</title>
-  <meta name="theme-color" content="#ffffff" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body class="landing-body">
+  <button id="theme-toggle" class="icon-btn theme-toggle landing-theme" type="button" title="Toggle dark mode" aria-label="Toggle dark mode">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
+  </button>
   <main class="landing">
     <div class="landing-brand">
       <span class="brand-mark" aria-hidden="true">
@@ -51,6 +58,10 @@
           <option value="hours">Hours (any number)</option>
         </select>
       </label>
+      <label class="field">
+        <span>Room passcode (optional)</span>
+        <input id="passcode" maxlength="32" autocomplete="off" placeholder="Players will need this to join" />
+      </label>
       <p id="create-error" class="form-error" role="alert" hidden></p>
       <button class="btn primary btn-lg" type="submit" id="create-btn">Create game</button>
     </form>
@@ -61,7 +72,7 @@
       <button class="btn ghost" type="submit">Join</button>
     </form>
 
-    <p class="landing-foot">Works on localhost and across your local network. The creator becomes the facilitator.</p>
+    <p class="landing-foot">Works on localhost and across your local network. The creator becomes the facilitator. Install it as an app from your browser menu for an offline-ready shell.</p>
   </main>
 
   <script src="/static/ui.js"></script>

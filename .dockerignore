@@ -1,0 +1,10 @@
+.git
+.github
+.gitignore
+.planning-poker.log
+.planning-poker.pid
+data
+dist
+planning-poker
+ROADMAP.md
+.DS_Store

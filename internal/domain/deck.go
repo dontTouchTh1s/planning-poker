@@ -64,6 +64,9 @@ func ValidateVote(deckID, val string) error {
 		if len(val) > 24 {
 			return errors.New("number is too long")
 		}
+		if !validDecimal(val) {
+			return errors.New("enter a valid number")
+		}
 		f, err := strconv.ParseFloat(val, 64)
 		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
 			return errors.New("enter a valid number")
@@ -82,4 +85,39 @@ func ValidateVote(deckID, val string) error {
 		}
 	}
 	return errors.New("that card is not part of this voting scale")
+}
+
+// validDecimal accepts plain non-negative decimals with at most six fractional
+// digits. It rejects exponent, hexadecimal, sign and separator notation so a
+// value always renders the same way for every participant.
+func validDecimal(s string) bool {
+	if s == "" {
+		return false
+	}
+	digits, frac := 0, 0
+	dot := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch {
+		case c >= '0' && c <= '9':
+			digits++
+			if dot {
+				frac++
+			}
+		case c == '.':
+			if dot {
+				return false
+			}
+			dot = true
+		default:
+			return false
+		}
+	}
+	if digits == 0 {
+		return false
+	}
+	if dot && frac == 0 {
+		return false
+	}
+	return frac <= 6
 }
