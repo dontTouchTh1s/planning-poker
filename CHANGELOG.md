@@ -5,7 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-22
+
+### Added
+
+- Playwright end-to-end test suite (`tests/e2e/`) covering room creation,
+  joining, voting, reveal/reset, queue and history export, vote weights, watcher
+  roles, passcodes, room locks, invites, deletion, and facilitator
+  transfer/reclaim.
+- CI `e2e` job that installs Chromium, starts the Go server on a test port with
+  a throwaway database, runs the Playwright suite, and uploads the report.
+- `make e2e` target plus end-to-end test documentation in `README.md`,
+  `CONTRIBUTING.md`, and `tests/e2e/README.md`.
+- README screenshot gallery and `docs/SCREENSHOTS.md` with light/dark captures
+  of the landing page and a revealed room.
 
 ### Changed
 
@@ -123,6 +136,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Expanded README with feature, API, release, and third-party asset documentation.
 - Added contribution and release guidance.
 
+[1.4.0]: https://github.com/dontTouchTh1s/planning-poker/releases/tag/v1.4.0
 [1.3.0]: https://github.com/dontTouchTh1s/planning-poker/releases/tag/v1.3.0
 [1.2.0]: https://github.com/dontTouchTh1s/planning-poker/releases/tag/v1.2.0
 [1.1.0]: https://github.com/dontTouchTh1s/planning-poker/releases/tag/v1.1.0

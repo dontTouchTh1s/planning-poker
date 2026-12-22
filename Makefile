@@ -1,4 +1,4 @@
-.PHONY: build start stop restart status open up logs run test verify docker-build docker-run docker-stop
+.PHONY: build start stop restart status open up logs run test verify e2e docker-build docker-run docker-stop
 
 PORT ?= 8080
 export PORT
@@ -40,6 +40,11 @@ verify:
 	go vet ./...
 	go test -race ./...
 	go build ./...
+
+e2e:
+	npm install --no-audit --no-fund
+	npx playwright install chromium
+	npm run test:e2e
 
 docker-build:
 	docker build --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg DATE=$(DATE) -t planning-poker:local .

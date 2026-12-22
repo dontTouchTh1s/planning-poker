@@ -5,7 +5,7 @@ Thanks for considering a contribution to Planning Poker.
 ## Getting started
 
 1. Fork the repository and clone your fork.
-2. Make sure Go 1.26+ is installed.
+2. Make sure Go 1.26+ is installed. Node.js 20+ is only needed for the Playwright end-to-end tests.
 3. Run the test suite before making changes:
 
    ```bash
@@ -22,10 +22,30 @@ Thanks for considering a contribution to Planning Poker.
 - Follow standard Go formatting (`gofmt`) and keep frontend code dependency-free (vanilla HTML/CSS/JS).
 - Do not commit the local database (`data/`), build artifacts, or `.DS_Store` files.
 
+## End-to-end tests
+
+The browser suite lives in `tests/e2e/` and uses Playwright with Chromium. It
+covers room creation, joining, voting, revealing, reset, the topic queue and
+history export, weights, watcher roles, passcodes, locks, invites, deletion,
+and facilitator transfer/reclaim.
+
+```bash
+npm install
+npx playwright install chromium
+npm run test:e2e
+```
+
+`make e2e` runs the same steps. The Playwright config starts a dedicated server
+on `127.0.0.1:18080` with a throwaway database in `.e2e/` (git-ignored), so tests
+never touch `data/` or a running local server. See
+[tests/e2e/README.md](tests/e2e/README.md) for the coverage list and debugging
+tips.
+
 ## Before opening a pull request
 
 - Run `gofmt -l .` and `go vet ./...`.
 - Run `go test ./...` (or `make test`) and make sure everything passes.
+- Run `npm run test:e2e` when Node.js is available; CI runs the same suite.
 - Describe what changed and why in the pull request description.
 - Reference any related issues.
 

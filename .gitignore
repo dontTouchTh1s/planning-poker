@@ -4,3 +4,9 @@
 .DS_Store
 .planning-poker.pid
 .planning-poker.log
+/node_modules/
+/test-results/
+/playwright-report/
+/.e2e/
+/blob-report/
+/playwright/.cache/

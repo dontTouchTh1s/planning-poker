@@ -24,12 +24,25 @@ Backend is written in Go with an embedded [bbolt](https://go.etcd.io/bbolt) data
 - Automatic cleanup of idle rooms after 12 hours (GC runs periodically)
 - Works on localhost and over your local network
 
+## Screenshots
+
+| Landing (light) | Landing (dark) |
+| --- | --- |
+| ![Landing page in light mode](docs/screenshots/landing-light.png) | ![Landing page in dark mode](docs/screenshots/landing-dark.png) |
+
+| Room (light) | Room (dark) |
+| --- | --- |
+| ![Room with revealed votes in light mode](docs/screenshots/room.png) | ![Room with revealed votes in dark mode](docs/screenshots/room-dark.png) |
+
+The room screenshots show a revealed round with three voters, weighted results, and the estimation insights. See [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md) for how they were captured.
+
 ## Tech stack
 
 - **Go** (standard library `net/http`, `embed`)
 - **bbolt** for embedded key/value persistence
 - **Vanilla JavaScript**, HTML, and CSS for the UI
 - [Beer CSS](https://github.com/beercss/beercss) (Material Design 3) as the app-wide UI foundation, vendored and scoped to `.m3`
+- **Playwright** with Chromium for end-to-end browser tests
 - Hexagonal (ports and adapters) architecture
 
 ## Getting started
@@ -37,6 +50,7 @@ Backend is written in Go with an embedded [bbolt](https://go.etcd.io/bbolt) data
 ### Prerequisites
 
 - Go 1.26 or newer
+- Node.js 20+ (only for the Playwright end-to-end tests)
 
 ### Run locally
 
@@ -56,7 +70,7 @@ make restart  # stop and start again
 make logs     # follow the server log
 ```
 
-Other targets: `make start` (start without opening a browser), `make open`, `make build`, `make run` (foreground with `go run .`), and `make test`. Override the port with `make up PORT=9090`.
+Other targets: `make start` (start without opening a browser), `make open`, `make build`, `make run` (foreground with `go run .`), `make test`, and `make e2e` (Playwright browser tests). Override the port with `make up PORT=9090`.
 
 The server starts on port `8080` and prints the local and LAN URLs:
 
@@ -80,9 +94,25 @@ go build -o planning-poker .
 
 ```bash
 make verify            # gofmt check, go vet, race tests, build
-go test -race ./...
+go test -race ./...    # Go test suite
 go run ./loadtest      # optional: load scenarios against a running server
 ```
+
+End-to-end browser tests use Playwright and require Node.js 20+:
+
+```bash
+make e2e               # installs dependencies and Chromium, then runs the suite
+# or:
+npm install
+npx playwright install chromium
+npm run test:e2e
+```
+
+The suite starts its own server on `127.0.0.1:18080` with a temporary database
+under `.e2e/`, so it never touches your local `data/` or a running server. Run a
+single test with `npx playwright test -g "passcode"`. See
+[tests/e2e/README.md](tests/e2e/README.md) for the coverage list and debugging
+tips.
 
 ### Docker
 
@@ -191,8 +221,12 @@ internal/
   platform/                   Hashing, tokens, randomness, and network helpers
 web/                          Embedded frontend (HTML, CSS, JS, assets)
 loadtest/                     Self-contained load generator (SSE fan-out, reconnect storm)
+tests/e2e/                    Playwright end-to-end tests and test-server launcher
+docs/screenshots/             Screenshots used in the README
 scripts/                      Lifecycle, backup/restore, systemd unit
 data/                         Local database directory (git-ignored)
+playwright.config.js          Playwright configuration (starts its own server)
+package.json                  End-to-end test dependencies and scripts
 ```
 
 Dependencies point inward: `domain` has no dependencies on other layers, `app` depends on `domain` and `ports`, and `adapters` implement the ports and are wired together in `main.go`.
