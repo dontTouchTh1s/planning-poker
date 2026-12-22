@@ -560,6 +560,7 @@
 
     if (watching) {
       cards.hidden = true;
+      delete cards.dataset.count;
       cards.replaceChildren();
       numeric.hidden = true;
       return;
@@ -568,6 +569,7 @@
     if (state.numeric) {
       $("deck-title").textContent = "Enter your estimate";
       cards.hidden = true;
+      delete cards.dataset.count;
       cards.replaceChildren();
       numeric.hidden = false;
       hours.disabled = !joined;
@@ -582,6 +584,7 @@
       $("deck-title").textContent = "Choose your card";
       numeric.hidden = true;
       cards.hidden = false;
+      cards.dataset.count = String(state.cards.length);
       cards.replaceChildren();
       state.cards.forEach(function (value) {
         const btn = document.createElement("button");

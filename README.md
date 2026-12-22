@@ -29,7 +29,7 @@ Backend is written in Go with an embedded [bbolt](https://go.etcd.io/bbolt) data
 - **Go** (standard library `net/http`, `embed`)
 - **bbolt** for embedded key/value persistence
 - **Vanilla JavaScript**, HTML, and CSS for the UI
-- Scoped [Beer CSS](https://github.com/beercss/beercss) (Material Design 3) controls for participant settings
+- [Beer CSS](https://github.com/beercss/beercss) (Material Design 3) as the app-wide UI foundation, vendored and scoped to `.m3`
 - Hexagonal (ports and adapters) architecture
 
 ## Getting started
@@ -207,7 +207,7 @@ Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening
 
 ## Third-party assets
 
-- **Beer CSS 3.12.0** — MIT License, vendored as `web/static/vendor/beer-scoped.min.css` with its license in `web/static/vendor/beer.LICENSE`. The stylesheet is scoped to `.m3` so it does not affect the rest of the UI.
+- **Beer CSS 3.12.0** — MIT License, vendored as `web/static/vendor/beer-scoped.min.css` with its license in `web/static/vendor/beer.LICENSE`. The stylesheet is scoped to `.m3` and provides the app-wide Material Design 3 component foundation.
 
 ## License
 

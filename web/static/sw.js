@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE = "pp-shell-v1";
+const CACHE = "pp-shell-v6";
 const SHELL = [
   "/",
   "/manifest.webmanifest",

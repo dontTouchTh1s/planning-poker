@@ -1,15 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="m3 light" data-theme="light">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Planning Poker</title>
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f5f8fd" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)" />
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/static/vendor/beer-scoped.min.css" />
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body class="landing-body">
@@ -35,21 +36,20 @@
 
     <form id="create-form" class="panel create-panel" novalidate>
       <div class="form-row">
-        <label class="field">
-          <span>Your name</span>
-          <input id="name" maxlength="40" placeholder="Sara" autocomplete="off" required />
-        </label>
-        <label class="field">
-          <span>Room name</span>
-          <input id="room-name" maxlength="60" placeholder="Death Star Team" autocomplete="off" />
-        </label>
+        <div class="field label border">
+          <input id="name" maxlength="40" placeholder=" " autocomplete="off" required />
+          <label for="name">Your name</label>
+        </div>
+        <div class="field label border">
+          <input id="room-name" maxlength="60" placeholder=" " autocomplete="off" />
+          <label for="room-name">Room name</label>
+        </div>
       </div>
-      <label class="field">
-        <span>First voting topic</span>
-        <input id="topic" maxlength="120" placeholder="Add CTA to checkout" autocomplete="off" />
-      </label>
-      <label class="field">
-        <span>Voting scale</span>
+      <div class="field label border">
+        <input id="topic" maxlength="120" placeholder=" " autocomplete="off" />
+        <label for="topic">First voting topic</label>
+      </div>
+      <div class="field label border suffix">
         <select id="deck">
           <option value="fibonacci">Fibonacci (0, 1, 2, 3, 5, 8, 13, 21&hellip;)</option>
           <option value="modified">Modified Fibonacci (0, &frac12;, 1, 2, 3&hellip;)</option>
@@ -57,19 +57,23 @@
           <option value="tshirt">T-shirt sizes (XS&ndash;XXL)</option>
           <option value="hours">Hours (any number)</option>
         </select>
-      </label>
-      <label class="field">
-        <span>Room passcode (optional)</span>
-        <input id="passcode" maxlength="32" autocomplete="off" placeholder="Players will need this to join" />
-      </label>
+        <label for="deck">Voting scale</label>
+        <svg class="select-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </div>
+      <div class="field label border">
+        <input id="passcode" maxlength="32" autocomplete="off" placeholder=" " />
+        <label for="passcode">Room passcode (optional)</label>
+      </div>
       <p id="create-error" class="form-error" role="alert" hidden></p>
-      <button class="btn primary btn-lg" type="submit" id="create-btn">Create game</button>
+      <button class="button large" type="submit" id="create-btn">Create game</button>
     </form>
 
     <form id="join-form" class="join-code">
-      <label class="sr-only" for="code">Room link or code</label>
-      <input id="code" maxlength="300" placeholder="Paste a room link or code" autocomplete="off" />
-      <button class="btn ghost" type="submit">Join</button>
+      <div class="field label border">
+        <input id="code" maxlength="300" placeholder=" " autocomplete="off" />
+        <label for="code">Room link or code</label>
+      </div>
+      <button class="button border" type="submit">Join</button>
     </form>
 
     <p class="landing-foot">Works on localhost and across your local network. The creator becomes the facilitator. Install it as an app from your browser menu for an offline-ready shell.</p>
