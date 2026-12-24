@@ -3,9 +3,11 @@
 ## Reporting a vulnerability
 
 Please report suspected vulnerabilities privately to the maintainers rather
-than opening a public issue. Include steps to reproduce, affected versions, and
-the impact you observed. We aim to acknowledge reports within 72 hours and to
-ship a fix or mitigation as soon as practical.
+than opening a public issue. Use GitHub's private vulnerability reporting:
+<https://github.com/dontTouchTh1s/planning-poker/security/advisories/new>.
+Include steps to reproduce, affected versions, and the impact you observed.
+We aim to acknowledge reports within 72 hours and to ship a fix or mitigation
+as soon as practical.
 
 ## Scope and assets
 
