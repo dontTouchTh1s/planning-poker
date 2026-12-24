@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="m3 light" data-theme="light">
+<html lang="en" class="m3 light" data-theme="light" data-i18n-title="app.title">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -16,7 +16,7 @@
 <body class="room-body">
   <header id="topbar" class="topbar" hidden>
     <div class="topbar-left">
-      <a class="brand-mark brand-link" href="/" aria-label="Planning Poker home">
+      <a class="brand-mark brand-link" href="/" data-i18n-attr="aria-label:room.home">
         <svg viewBox="0 0 40 40" aria-hidden="true">
           <rect width="40" height="40" rx="11" fill="#2f7cf6" />
           <rect x="9" y="9" width="12" height="18" rx="3" fill="#ffffff" opacity="0.55" transform="rotate(-10 15 18)" />
@@ -26,15 +26,15 @@
       <div class="room-meta">
         <div class="room-name-row">
           <h1 id="room-name">&hellip;</h1>
-          <span id="locked-badge" class="lock-badge" hidden>Locked</span>
-          <button id="edit-room" class="icon-btn mod-only" type="button" hidden title="Rename room" aria-label="Rename room">
+          <span id="locked-badge" class="lock-badge" hidden data-i18n="room.locked">Locked</span>
+          <button id="edit-room" class="icon-btn mod-only" type="button" hidden data-i18n-attr="title:room.rename;aria-label:room.rename">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.35.42.63.77.77H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
           </button>
         </div>
         <div class="topic-row">
-          <span class="topic-label">Voting</span>
+          <span class="topic-label" data-i18n="room.voting">Voting</span>
           <span id="topic" class="topic">&hellip;</span>
-          <button id="edit-topic" class="icon-btn mod-only" type="button" hidden title="New voting topic" aria-label="New voting topic">
+          <button id="edit-topic" class="icon-btn mod-only" type="button" hidden data-i18n-attr="title:room.newTopic;aria-label:room.newTopic">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
           </button>
           <span id="queue-badge" class="queue-badge" hidden></span>
@@ -43,20 +43,21 @@
     </div>
 
     <div class="topbar-right">
-      <span id="conn" class="conn" title="Connecting&hellip;"></span>
+      <span id="conn" class="conn" data-i18n-attr="title:conn.connecting"></span>
       <div id="self-chip" class="self-chip" hidden>
         <span id="self-avatar" class="avatar" aria-hidden="true"></span>
         <span id="self-name" class="self-name"></span>
       </div>
-      <button id="join-btn" class="button" type="button" hidden>Join game</button>
-      <button id="invite-btn" class="button border" type="button" aria-label="Invite players">
+      <select id="lang-toggle" class="lang-select topbar-lang" data-i18n-attr="aria-label:lang.label"></select>
+      <button id="join-btn" class="button" type="button" hidden data-i18n="room.joinGame">Join game</button>
+      <button id="invite-btn" class="button border" type="button" data-i18n-attr="aria-label:room.invite">
         <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6"/><path d="M22 11h-6"/></svg>
-        <span class="invite-text">Invite players</span>
+        <span class="invite-text" data-i18n="room.invite">Invite players</span>
       </button>
-      <button id="room-menu-btn" class="icon-btn" type="button" title="Room menu" aria-label="Room menu" hidden>
+      <button id="room-menu-btn" class="icon-btn" type="button" data-i18n-attr="title:room.menu;aria-label:room.menu" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></svg>
       </button>
-      <button id="theme-toggle" class="icon-btn theme-toggle" type="button" title="Toggle dark mode" aria-label="Toggle dark mode">
+      <button id="theme-toggle" class="icon-btn theme-toggle" type="button" data-i18n-attr="title:theme.toggleDark;aria-label:theme.toggleDark">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
       </button>
     </div>
@@ -65,7 +66,7 @@
   <div id="conn-banner" class="conn-banner" role="status" aria-live="polite" hidden></div>
 
   <main id="app" class="app" hidden>
-    <section class="arena" aria-label="Poker table">
+    <section class="arena" aria-label="Poker table" data-i18n-attr="aria-label:table.aria">
       <div id="seats-top" class="seats"></div>
 
       <div class="table">
@@ -76,12 +77,12 @@
             <span id="timer-text">00:00</span>
           </span>
         </div>
-        <h2 id="table-status" class="table-status">Waiting for players&rsquo; votes&hellip;</h2>
+        <h2 id="table-status" class="table-status" data-i18n="table.waiting">Waiting for players&rsquo; votes&hellip;</h2>
         <p id="table-sub" class="table-sub"></p>
         <div id="results" class="results" hidden>
           <div id="avg-block" class="avg-block" hidden>
             <span id="avg" class="avg">&mdash;</span>
-            <span class="avg-label">average</span>
+            <span class="avg-label" data-i18n="table.average">average</span>
           </div>
           <div id="insight" class="insight" hidden>
             <span id="consensus" class="consensus"></span>
@@ -96,21 +97,21 @@
 
     <div class="round-controls">
       <div id="mod-controls" class="mod-only controls-group" hidden>
-        <button id="reveal" class="button" type="button">Reveal votes</button>
-        <button id="new-topic" class="button transparent" type="button">New topic</button>
-        <button id="reset" class="button transparent" type="button">Reset round</button>
+        <button id="reveal" class="button" type="button" data-i18n="controls.reveal">Reveal votes</button>
+        <button id="new-topic" class="button transparent" type="button" data-i18n="controls.newTopic">New topic</button>
+        <button id="reset" class="button transparent" type="button" data-i18n="controls.reset">Reset round</button>
         <div class="timer-controls">
-          <label class="sr-only" for="timer-preset">Timer length</label>
+          <label class="sr-only" for="timer-preset" data-i18n="controls.timerLength">Timer length</label>
           <select id="timer-preset" class="select-compact">
-            <option value="60">1 min</option>
-            <option value="120">2 min</option>
-            <option value="180">3 min</option>
-            <option value="300" selected>5 min</option>
-            <option value="600">10 min</option>
-            <option value="900">15 min</option>
+            <option value="60" data-i18n="timer.min1">1 min</option>
+            <option value="120" data-i18n="timer.min2">2 min</option>
+            <option value="180" data-i18n="timer.min3">3 min</option>
+            <option value="300" selected data-i18n="timer.min5">5 min</option>
+            <option value="600" data-i18n="timer.min10">10 min</option>
+            <option value="900" data-i18n="timer.min15">15 min</option>
           </select>
-          <button id="start-timer" class="button transparent" type="button">Start timer</button>
-          <button id="stop-timer" class="button transparent" type="button" hidden>Stop timer</button>
+          <button id="start-timer" class="button transparent" type="button" data-i18n="controls.startTimer">Start timer</button>
+          <button id="stop-timer" class="button transparent" type="button" hidden data-i18n="controls.stopTimer">Stop timer</button>
         </div>
       </div>
       <p id="role-hint" class="role-hint" hidden></p>
@@ -118,17 +119,17 @@
 
     <section id="queue-panel" class="panel-section queue-panel" hidden aria-labelledby="queue-title">
       <div class="section-head">
-        <h2 id="queue-title">Topic queue</h2>
-        <button id="next-topic" class="button small mod-only" type="button" hidden>Start next topic</button>
+        <h2 id="queue-title" data-i18n="queue.title">Topic queue</h2>
+        <button id="next-topic" class="button small mod-only" type="button" hidden data-i18n="queue.next">Start next topic</button>
       </div>
-      <p id="queue-empty" class="muted section-empty">No topics queued.</p>
+      <p id="queue-empty" class="muted section-empty" data-i18n="queue.empty">No topics queued.</p>
       <ol id="queue-list" class="queue-list"></ol>
       <form id="queue-form" class="queue-form mod-only" hidden>
         <div class="field label border queue-field">
           <input id="queue-input" maxlength="120" placeholder=" " autocomplete="off" />
-          <label for="queue-input">Add a topic to the queue</label>
+          <label for="queue-input" data-i18n="queue.add">Add a topic to the queue</label>
         </div>
-        <button class="button border" type="submit">Add topic</button>
+        <button class="button border" type="submit" data-i18n="queue.addBtn">Add topic</button>
       </form>
     </section>
 
@@ -138,28 +139,28 @@
           <svg viewBox="0 0 24 24"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12Z"/><circle cx="12" cy="12" r="3.2"/></svg>
         </span>
         <div>
-          <h2>You&rsquo;re watching</h2>
-          <p>You can follow the room and see results, but you can&rsquo;t cast a vote.</p>
+          <h2 data-i18n="watcher.title">You&rsquo;re watching</h2>
+          <p data-i18n="watcher.text">You can follow the room and see results, but you can&rsquo;t cast a vote.</p>
         </div>
       </div>
-      <h2 id="deck-title" class="deck-title">Choose your card</h2>
-      <div id="deck" class="deck" role="group" aria-label="Choose your card"></div>
+      <h2 id="deck-title" class="deck-title" data-i18n="deck.choose">Choose your card</h2>
+      <div id="deck" class="deck" role="group" data-i18n-attr="aria-label:deck.choose"></div>
       <div id="numeric" class="numeric" hidden>
         <div class="field label border numeric-field">
           <input id="hours" type="number" inputmode="decimal" step="any" min="0" placeholder=" " />
-          <label for="hours">Estimated hours</label>
+          <label for="hours" data-i18n="deck.hours">Estimated hours</label>
         </div>
-        <button id="hours-btn" class="button" type="button">Vote</button>
+        <button id="hours-btn" class="button" type="button" data-i18n="deck.vote">Vote</button>
       </div>
       <p id="deck-hint" class="deck-hint"></p>
     </section>
 
     <section id="history-panel" class="panel-section history-panel" hidden aria-labelledby="history-title">
       <div class="section-head">
-        <h2 id="history-title">Round history</h2>
+        <h2 id="history-title" data-i18n="history.title">Round history</h2>
         <div class="export-actions">
-          <a id="export-json" class="button transparent small" href="#" download>Export JSON</a>
-          <a id="export-csv" class="button transparent small" href="#" download>Export CSV</a>
+          <a id="export-json" class="button transparent small" href="#" download data-i18n="history.exportJson">Export JSON</a>
+          <a id="export-csv" class="button transparent small" href="#" download data-i18n="history.exportCsv">Export CSV</a>
         </div>
       </div>
       <ol id="history-list" class="history-list"></ol>
@@ -167,104 +168,104 @@
   </main>
 
   <section id="notfound" class="notfound" hidden>
-    <h1>Room not found</h1>
-    <p>This room may have expired or the link is incomplete.</p>
-    <a class="button" href="/">Create a new game</a>
+    <h1 data-i18n="notfound.title">Room not found</h1>
+    <p data-i18n="notfound.text">This room may have expired or the link is incomplete.</p>
+    <a class="button" href="/" data-i18n="notfound.create">Create a new game</a>
   </section>
 
   <dialog id="join-dialog" class="dialog">
     <form id="join-form">
-      <h2>Join the game</h2>
-      <p class="dialog-text">Pick a display name so the team knows who voted.</p>
+      <h2 data-i18n="join.title">Join the game</h2>
+      <p class="dialog-text" data-i18n="join.text">Pick a display name so the team knows who voted.</p>
       <div class="field label border">
         <input id="join-name" maxlength="40" placeholder=" " autocomplete="off" required />
-        <label for="join-name">Your name</label>
+        <label for="join-name" data-i18n="join.name">Your name</label>
       </div>
       <fieldset class="role-choice">
-        <legend>How are you joining?</legend>
+        <legend data-i18n="join.how">How are you joining?</legend>
         <label class="role-option">
           <input type="radio" name="join-role" value="voter" checked />
           <span>
-            <strong>Voter</strong>
-            <small>Cast an estimate and get a weighted card.</small>
+            <strong data-i18n="join.voter">Voter</strong>
+            <small data-i18n="join.voterText">Cast an estimate and get a weighted card.</small>
           </span>
         </label>
         <label class="role-option">
           <input type="radio" name="join-role" value="watcher" />
           <span>
-            <strong>Watcher</strong>
-            <small>Follow the discussion without voting.</small>
+            <strong data-i18n="join.watcher">Watcher</strong>
+            <small data-i18n="join.watcherText">Follow the discussion without voting.</small>
           </span>
         </label>
       </fieldset>
       <div class="field label border" id="join-passcode-field" hidden>
         <input id="join-passcode" maxlength="32" autocomplete="off" placeholder=" " />
-        <label for="join-passcode">Room passcode</label>
+        <label for="join-passcode" data-i18n="join.passcode">Room passcode</label>
       </div>
-      <p id="join-note" class="field-hint" hidden>This room is locked. Existing participants can rejoin; new players need the facilitator to unlock it.</p>
+      <p id="join-note" class="field-hint" hidden data-i18n="join.lockedNote">This room is locked. Existing participants can rejoin; new players need the facilitator to unlock it.</p>
       <p id="join-error" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button type="button" class="button transparent" data-close="join-dialog">Not now</button>
-        <button type="submit" class="button">Join game</button>
+        <button type="button" class="button transparent" data-close="join-dialog" data-i18n="join.notNow">Not now</button>
+        <button type="submit" class="button" data-i18n="join.submit">Join game</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="topic-dialog" class="dialog">
     <form id="topic-form">
-      <h2>New voting topic</h2>
-      <p class="dialog-text">Starting a topic clears the current round for everyone.</p>
+      <h2 data-i18n="topic.title">New voting topic</h2>
+      <p class="dialog-text" data-i18n="topic.text">Starting a topic clears the current round for everyone.</p>
       <div class="field label border">
         <input id="topic-input" maxlength="120" placeholder=" " required />
-        <label for="topic-input">Topic</label>
+        <label for="topic-input" data-i18n="topic.label">Topic</label>
       </div>
       <div class="field label border suffix">
         <select id="topic-deck">
-          <option value="fibonacci">Fibonacci (0, 1, 2, 3, 5, 8, 13, 21&hellip;)</option>
-          <option value="modified">Modified Fibonacci (0, &frac12;, 1, 2, 3&hellip;)</option>
-          <option value="powers">Powers of two (0, 1, 2, 4, 8&hellip;)</option>
-          <option value="tshirt">T-shirt sizes (XS&ndash;XXL)</option>
-          <option value="hours">Hours (any number)</option>
+          <option value="fibonacci" data-i18n="deck.fibonacci">Fibonacci (0, 1, 2, 3, 5, 8, 13, 21&hellip;)</option>
+          <option value="modified" data-i18n="deck.modified">Modified Fibonacci (0, &frac12;, 1, 2, 3&hellip;)</option>
+          <option value="powers" data-i18n="deck.powers">Powers of two (0, 1, 2, 4, 8&hellip;)</option>
+          <option value="tshirt" data-i18n="deck.tshirt">T-shirt sizes (XS&ndash;XXL)</option>
+          <option value="hours" data-i18n="deck.hours">Hours (any number)</option>
         </select>
-        <label for="topic-deck">Voting scale</label>
+        <label for="topic-deck" data-i18n="topic.deck">Voting scale</label>
         <svg class="select-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </div>
       <p id="topic-error" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button type="button" class="button transparent" data-close="topic-dialog">Cancel</button>
-        <button type="submit" class="button">Start voting</button>
+        <button type="button" class="button transparent" data-close="topic-dialog" data-i18n="topic.cancel">Cancel</button>
+        <button type="submit" class="button" data-i18n="topic.submit">Start voting</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="rename-dialog" class="dialog">
     <form id="rename-form">
-      <h2>Rename room</h2>
+      <h2 data-i18n="rename.title">Rename room</h2>
       <div class="field label border">
         <input id="rename-input" maxlength="60" placeholder=" " required />
-        <label for="rename-input">Room name</label>
+        <label for="rename-input" data-i18n="rename.roomName">Room name</label>
       </div>
       <p id="rename-error" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button type="button" class="button transparent" data-close="rename-dialog">Cancel</button>
-        <button type="submit" class="button">Save</button>
+        <button type="button" class="button transparent" data-close="rename-dialog" data-i18n="rename.cancel">Cancel</button>
+        <button type="submit" class="button" data-i18n="rename.save">Save</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="participant-dialog" class="dialog">
     <form id="participant-form">
-      <h2 id="participant-title">Participant settings</h2>
-      <p class="dialog-text">Only the facilitator can change vote weight and role.</p>
+      <h2 id="participant-title" data-i18n="participant.title">Participant settings</h2>
+      <p class="dialog-text" data-i18n="participant.text">Only the facilitator can change vote weight and role.</p>
       <div id="participant-summary" class="participant-summary">
         <span id="participant-avatar" class="avatar" aria-hidden="true"></span>
         <div>
-          <strong id="participant-name">Participant</strong>
-          <small id="participant-role-label" class="muted">Voter</small>
+          <strong id="participant-name" data-i18n="participant.label">Participant</strong>
+          <small id="participant-role-label" class="muted" data-i18n="participant.voter">Voter</small>
         </div>
       </div>
       <div class="field-group">
-        <span class="field-group-label">Vote weight</span>
+        <span class="field-group-label" data-i18n="participant.weight">Vote weight</span>
         <div class="weight-row">
           <div class="weight-slider">
             <div class="slider">
@@ -274,19 +275,19 @@
           </div>
           <output id="participant-weight-value" class="weight-value">1.0&times;</output>
         </div>
-        <div class="weight-presets" role="group" aria-label="Weight presets">
+        <div class="weight-presets" role="group" data-i18n-attr="aria-label:participant.weightPresets">
           <button type="button" class="weight-preset" data-weight="0.5">0.5&times;</button>
           <button type="button" class="weight-preset" data-weight="1">1&times;</button>
           <button type="button" class="weight-preset" data-weight="2">2&times;</button>
           <button type="button" class="weight-preset" data-weight="3">3&times;</button>
           <button type="button" class="weight-preset" data-weight="5">5&times;</button>
         </div>
-        <p class="field-hint">Weights apply to the current topic and affect the weighted average.</p>
+        <p class="field-hint" data-i18n="participant.weightHint">Weights apply to the current topic and affect the weighted average.</p>
       </div>
       <label class="switch-row">
         <span class="switch-copy">
-          <strong>Watcher only</strong>
-          <small>Watchers are present but cannot cast a vote.</small>
+          <strong data-i18n="participant.watcherOnly">Watcher only</strong>
+          <small data-i18n="participant.watcherText">Watchers are present but cannot cast a vote.</small>
         </span>
         <span class="switch">
           <input id="participant-watcher" type="checkbox" />
@@ -294,48 +295,48 @@
         </span>
       </label>
       <div id="participant-mod-actions" class="mod-actions" hidden>
-        <button type="button" id="make-facilitator" class="button border" hidden>Make facilitator</button>
-        <button type="button" id="remove-participant" class="button error-container" hidden>Remove from room</button>
+        <button type="button" id="make-facilitator" class="button border" hidden data-i18n="participant.makeFacilitator">Make facilitator</button>
+        <button type="button" id="remove-participant" class="button error-container" hidden data-i18n="participant.remove">Remove from room</button>
       </div>
       <p id="participant-error" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button type="button" class="button transparent" data-close="participant-dialog">Cancel</button>
-        <button type="submit" class="button">Save</button>
+        <button type="button" class="button transparent" data-close="participant-dialog" data-i18n="participant.cancel">Cancel</button>
+        <button type="submit" class="button" data-i18n="participant.save">Save</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="invite-dialog" class="dialog dialog-wide">
     <form method="dialog">
-      <h2>Invite players</h2>
-      <p class="dialog-text">Anyone on this network with the link can join this room.</p>
+      <h2 data-i18n="invite.title">Invite players</h2>
+      <p class="dialog-text" data-i18n="invite.text">Anyone on this network with the link can join this room.</p>
       <div class="field label border suffix">
         <select id="invite-base"></select>
-        <label for="invite-base">Share using</label>
+        <label for="invite-base" data-i18n="invite.shareUsing">Share using</label>
         <svg class="select-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </div>
       <div class="invite-grid">
         <div class="invite-fields">
           <div class="field label border">
             <input id="invite-link" placeholder=" " readonly />
-            <label for="invite-link">Room link</label>
+            <label for="invite-link" data-i18n="invite.roomLink">Room link</label>
           </div>
           <div class="field label border textarea">
             <textarea id="invite-message" placeholder=" " rows="3" readonly></textarea>
-            <label for="invite-message">Invite message</label>
+            <label for="invite-message" data-i18n="invite.message">Invite message</label>
           </div>
         </div>
         <div class="invite-qr">
-          <img id="invite-qr" alt="QR code for the room link" width="176" height="176" hidden />
-          <span id="invite-qr-hint" class="field-hint">Scan to join</span>
+          <img id="invite-qr" data-i18n-attr="alt:invite.qrAlt" width="176" height="176" hidden />
+          <span id="invite-qr-hint" class="field-hint" data-i18n="invite.scan">Scan to join</span>
         </div>
       </div>
       <div class="dialog-actions">
-        <button type="button" class="button transparent" data-close="invite-dialog">Close</button>
-        <button type="button" id="copy-message" class="button transparent">Copy message</button>
+        <button type="button" class="button transparent" data-close="invite-dialog" data-i18n="invite.close">Close</button>
+        <button type="button" id="copy-message" class="button transparent" data-i18n="invite.copyMessage">Copy message</button>
         <button type="button" id="copy-link" class="button">
           <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          Copy link
+          <span data-i18n="invite.copyLink">Copy link</span>
         </button>
       </div>
     </form>
@@ -343,93 +344,94 @@
 
   <dialog id="room-menu-dialog" class="dialog">
     <form method="dialog">
-      <h2>Room menu</h2>
+      <h2 data-i18n="menu.title">Room menu</h2>
       <p id="menu-status" class="dialog-text"></p>
       <div id="menu-mod" class="menu-list" hidden>
-        <button type="button" id="menu-lock" class="button transparent menu-btn">Lock joins</button>
-        <button type="button" id="menu-passcode" class="button transparent menu-btn">Set or change passcode</button>
-        <button type="button" id="menu-extend" class="button transparent menu-btn">Extend room (12 hours)</button>
-        <button type="button" id="menu-recovery" class="button transparent menu-btn" hidden>Show recovery code</button>
-        <button type="button" id="menu-delete" class="button error-container menu-btn">Delete room</button>
+        <button type="button" id="menu-lock" class="button transparent menu-btn" data-i18n="menu.lock">Lock joins</button>
+        <button type="button" id="menu-passcode" class="button transparent menu-btn" data-i18n="menu.passcode">Set or change passcode</button>
+        <button type="button" id="menu-extend" class="button transparent menu-btn" data-i18n="menu.extend">Extend room (12 hours)</button>
+        <button type="button" id="menu-recovery" class="button transparent menu-btn" hidden data-i18n="menu.recovery">Show recovery code</button>
+        <button type="button" id="menu-delete" class="button error-container menu-btn" data-i18n="menu.delete">Delete room</button>
       </div>
       <div class="menu-list">
-        <button type="button" id="menu-reclaim" class="button transparent menu-btn" hidden>Reclaim facilitator</button>
-        <button type="button" id="menu-shortcuts" class="button transparent menu-btn">Keyboard shortcuts</button>
-        <button type="button" id="menu-leave" class="button transparent menu-btn">Leave room</button>
+        <button type="button" id="menu-reclaim" class="button transparent menu-btn" hidden data-i18n="menu.reclaim">Reclaim facilitator</button>
+        <button type="button" id="menu-shortcuts" class="button transparent menu-btn" data-i18n="menu.shortcuts">Keyboard shortcuts</button>
+        <button type="button" id="menu-leave" class="button transparent menu-btn" data-i18n="menu.leave">Leave room</button>
       </div>
       <div class="dialog-actions">
-        <button type="button" class="button" data-close="room-menu-dialog">Close</button>
+        <button type="button" class="button" data-close="room-menu-dialog" data-i18n="menu.close">Close</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="passcode-dialog" class="dialog">
     <form id="passcode-form">
-      <h2>Room passcode</h2>
-      <p class="dialog-text">New players must enter this passcode to join. Leave it empty to remove the passcode.</p>
+      <h2 data-i18n="passcode.title">Room passcode</h2>
+      <p class="dialog-text" data-i18n="passcode.text">New players must enter this passcode to join. Leave it empty to remove the passcode.</p>
       <div class="field label border">
         <input id="passcode-input" maxlength="32" autocomplete="off" placeholder=" " />
-        <label for="passcode-input">Passcode (4&ndash;32 characters)</label>
+        <label for="passcode-input" data-i18n="passcode.label">Passcode (4&ndash;32 characters)</label>
       </div>
       <p id="passcode-error" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button type="button" class="button transparent" data-close="passcode-dialog">Cancel</button>
-        <button type="submit" class="button">Save passcode</button>
+        <button type="button" class="button transparent" data-close="passcode-dialog" data-i18n="passcode.cancel">Cancel</button>
+        <button type="submit" class="button" data-i18n="passcode.save">Save passcode</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="recovery-dialog" class="dialog">
     <form method="dialog">
-      <h2>Facilitator recovery code</h2>
-      <p class="dialog-text">Save this code somewhere safe. Any voter in this room can enter it to reclaim facilitator access if the host loses their session.</p>
+      <h2 data-i18n="recovery.title">Facilitator recovery code</h2>
+      <p class="dialog-text" data-i18n="recovery.text">Save this code somewhere safe. Any voter in this room can enter it to reclaim facilitator access if the host loses their session.</p>
       <div class="field label border">
         <input id="recovery-code" placeholder=" " readonly />
-        <label for="recovery-code">Recovery code</label>
+        <label for="recovery-code" data-i18n="recovery.label">Recovery code</label>
       </div>
       <div class="dialog-actions">
-        <button type="button" id="copy-recovery" class="button transparent">Copy code</button>
-        <button type="button" class="button" data-close="recovery-dialog">I saved it</button>
+        <button type="button" id="copy-recovery" class="button transparent" data-i18n="recovery.copy">Copy code</button>
+        <button type="button" class="button" data-close="recovery-dialog" data-i18n="recovery.saved">I saved it</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="reclaim-dialog" class="dialog">
     <form id="reclaim-form">
-      <h2>Reclaim facilitator</h2>
-      <p class="dialog-text">Enter the room recovery code to become the facilitator again. You need to be a voter in this room.</p>
+      <h2 data-i18n="reclaim.title">Reclaim facilitator</h2>
+      <p class="dialog-text" data-i18n="reclaim.text">Enter the room recovery code to become the facilitator again. You need to be a voter in this room.</p>
       <div class="field label border">
         <input id="reclaim-input" maxlength="64" autocomplete="off" placeholder=" " required />
-        <label for="reclaim-input">Recovery code</label>
+        <label for="reclaim-input" data-i18n="reclaim.label">Recovery code</label>
       </div>
       <p id="reclaim-error" class="form-error" role="alert" hidden></p>
       <div class="dialog-actions">
-        <button type="button" class="button transparent" data-close="reclaim-dialog">Cancel</button>
-        <button type="submit" class="button">Reclaim facilitator</button>
+        <button type="button" class="button transparent" data-close="reclaim-dialog" data-i18n="reclaim.cancel">Cancel</button>
+        <button type="submit" class="button" data-i18n="reclaim.submit">Reclaim facilitator</button>
       </div>
     </form>
   </dialog>
 
   <dialog id="shortcuts-dialog" class="dialog">
     <form method="dialog">
-      <h2>Keyboard shortcuts</h2>
+      <h2 data-i18n="shortcuts.title">Keyboard shortcuts</h2>
       <dl class="shortcut-list">
-        <div><dt><kbd>R</kbd></dt><dd>Reveal votes (facilitator)</dd></div>
-        <div><dt><kbd>N</kbd></dt><dd>New voting topic (facilitator)</dd></div>
-        <div><dt><kbd>T</kbd></dt><dd>Start the voting timer (facilitator)</dd></div>
-        <div><dt><kbd>Q</kbd></dt><dd>Add a topic to the queue (facilitator)</dd></div>
-        <div><dt><kbd>I</kbd></dt><dd>Open invite dialog</dd></div>
-        <div><dt><kbd>?</kbd></dt><dd>Show this help</dd></div>
-        <div><dt><kbd>Esc</kbd></dt><dd>Close dialog</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd data-i18n="shortcuts.reveal">Reveal votes (facilitator)</dd></div>
+        <div><dt><kbd>N</kbd></dt><dd data-i18n="shortcuts.newTopic">New voting topic (facilitator)</dd></div>
+        <div><dt><kbd>T</kbd></dt><dd data-i18n="shortcuts.timer">Start the voting timer (facilitator)</dd></div>
+        <div><dt><kbd>Q</kbd></dt><dd data-i18n="shortcuts.queue">Add a topic to the queue (facilitator)</dd></div>
+        <div><dt><kbd>I</kbd></dt><dd data-i18n="shortcuts.invite">Open invite dialog</dd></div>
+        <div><dt><kbd>?</kbd></dt><dd data-i18n="shortcuts.help">Show this help</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd data-i18n="shortcuts.closeDialog">Close dialog</dd></div>
       </dl>
       <div class="dialog-actions">
-        <button type="button" class="button" data-close="shortcuts-dialog">Close</button>
+        <button type="button" class="button" data-close="shortcuts-dialog" data-i18n="shortcuts.close">Close</button>
       </div>
     </form>
   </dialog>
 
   <div id="live" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
+  <script src="/static/i18n.js"></script>
   <script src="/static/ui.js"></script>
   <script src="/static/room.js"></script>
 </body>

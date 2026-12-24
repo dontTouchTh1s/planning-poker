@@ -2,17 +2,26 @@
   "use strict";
 
   const NAME_KEY = "pp_name";
+  const t = PP.i18n.t;
   const $ = function (id) {
     return document.getElementById(id);
   };
+  let lastErrorKey = "";
 
-  function showError(message) {
+  function showError(key) {
+    lastErrorKey = key || "";
     const el = $("create-error");
-    el.textContent = message;
-    el.hidden = !message;
+    el.textContent = lastErrorKey ? t(lastErrorKey) : "";
+    el.hidden = !lastErrorKey;
   }
 
   $("name").value = localStorage.getItem(NAME_KEY) || "";
+
+  document.addEventListener("pp:langchange", function () {
+    const button = $("create-btn");
+    if (!button.disabled) button.textContent = t("form.create");
+    if (lastErrorKey) showError(lastErrorKey);
+  });
 
   $("create-form").addEventListener("submit", async function (event) {
     event.preventDefault();
@@ -20,7 +29,7 @@
 
     const name = $("name").value.trim();
     if (!name) {
-      showError("Enter your name to create a game.");
+      showError("error.enterName");
       $("name").focus();
       return;
     }
@@ -28,7 +37,7 @@
 
     const button = $("create-btn");
     button.disabled = true;
-    button.textContent = "Creating...";
+    button.textContent = t("form.creating");
 
     try {
       const res = await fetch("/api/rooms", {
@@ -50,7 +59,7 @@
         const data = await res.json().catch(function () {
           return {};
         });
-        throw new Error(data.error || "Could not create the game.");
+        throw new Error(data.error || t("error.createFailed"));
       }
 
       const data = await res.json();
@@ -64,9 +73,13 @@
       }
       window.location.href = "/" + encodeURIComponent(data.id);
     } catch (err) {
-      showError(err.message || "Could not create the game.");
+      const message = err.message || t("error.createFailed");
+      lastErrorKey = "";
+      const el = $("create-error");
+      el.textContent = message;
+      el.hidden = false;
       button.disabled = false;
-      button.textContent = "Create game";
+      button.textContent = t("form.create");
     }
   });
 
@@ -80,7 +93,7 @@
     value = value.split("?")[0].split("#")[0].replace(/\/+$/, "");
     const code = value.split("/").filter(Boolean).pop();
     if (!code) {
-      PP.toast("That room link does not look right.", "error");
+      PP.toast(t("error.badLink"), "error");
       return;
     }
     window.location.href = "/" + encodeURIComponent(code);

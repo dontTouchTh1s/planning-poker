@@ -2170,6 +2170,73 @@ html.m3.dark .invite-qr img {
   }
 }
 
+/* Language switcher */
+.m3 .lang-select {
+  height: 44px;
+  width: auto;
+  min-width: 96px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-container-lowest);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.m3 .lang-select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.m3 .landing-lang {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 20;
+}
+
+.m3 .topbar-lang {
+  flex: none;
+}
+
+/* RTL adjustments (Persian) */
+html[dir="rtl"] .m3 .field,
+html[dir="rtl"] .m3 .watcher-panel {
+  text-align: right;
+}
+
+/* Dark-mode directional reveal (top-left to bottom-right) */
+@supports (view-transition-name: root) {
+  @media (prefers-reduced-motion: no-preference) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+    }
+
+    ::view-transition-old(root) {
+      z-index: 1;
+    }
+
+    ::view-transition-new(root) {
+      z-index: 2;
+      animation: pp-theme-reveal 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes pp-theme-reveal {
+      from {
+        clip-path: circle(0px at 0 0);
+      }
+      to {
+        clip-path: circle(150vmax at 0 0);
+      }
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

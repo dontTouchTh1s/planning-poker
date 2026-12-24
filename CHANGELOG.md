@@ -5,6 +5,24 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Multi-language UI with English and Persian (`fa`) dictionaries in
+  `web/static/i18n.js`. A language selector appears on the landing page and in
+  the room top bar; the choice is stored in `localStorage` under `pp_lang` and
+  restored on the next visit. Persian sets `lang="fa"` and `dir="rtl"` with
+  right-to-left layout adjustments.
+- Dynamic room text (results, history, toasts, confirmations, announcements,
+  empty states) is localized and dates use the active locale.
+
+### Changed
+
+- Toggling dark mode now reveals the new theme with a clip-path sweep from the
+  top-left corner to the bottom-right using the View Transitions API, with an
+  instant fallback when the API is unavailable or reduced motion is requested.
+
 ## [1.4.1] - 2026-12-22
 
 ### Security

@@ -108,9 +108,19 @@
     return storedTheme() || systemTheme();
   }
 
+  function themeLabel(key, fallback) {
+    if (window.PP && window.PP.i18n && window.PP.i18n.t) {
+      const value = window.PP.i18n.t(key);
+      if (value && value !== key) return value;
+    }
+    return fallback;
+  }
+
   function updateThemeButtons(dark) {
     document.querySelectorAll("#theme-toggle").forEach(function (btn) {
-      const label = dark ? "Switch to light mode" : "Switch to dark mode";
+      const label = dark
+        ? themeLabel("theme.switchToLight", "Switch to light mode")
+        : themeLabel("theme.switchToDark", "Switch to dark mode");
       btn.setAttribute("aria-label", label);
       btn.title = label;
       btn.classList.toggle("is-dark", dark);
@@ -125,14 +135,31 @@
     updateThemeButtons(dark);
   }
 
+  function prefersReducedMotion() {
+    return !!(
+      window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
   function toggleTheme() {
     const next = currentTheme() === "dark" ? "light" : "dark";
-    try {
-      localStorage.setItem(THEME_KEY, next);
-    } catch (_) {
-      /* ignore */
+    const commit = function () {
+      try {
+        localStorage.setItem(THEME_KEY, next);
+      } catch (_) {
+        /* ignore */
+      }
+      applyTheme(next);
+    };
+    if (
+      typeof document.startViewTransition === "function" &&
+      !prefersReducedMotion()
+    ) {
+      document.startViewTransition(commit);
+    } else {
+      commit();
     }
-    applyTheme(next);
   }
 
   function initTheme() {
@@ -148,6 +175,9 @@
       if (media.addEventListener) media.addEventListener("change", onChange);
       else if (media.addListener) media.addListener(onChange);
     }
+    document.addEventListener("pp:langchange", function () {
+      updateThemeButtons(currentTheme() === "dark");
+    });
   }
 
   function registerServiceWorker() {
@@ -164,7 +194,7 @@
   initTheme();
   registerServiceWorker();
 
-  window.PP = {
+  window.PP = Object.assign(window.PP || {}, {
     toast: toast,
     announce: announce,
     initials: initials,
@@ -172,5 +202,5 @@
     copyText: copyText,
     csrfToken: csrfToken,
     toggleTheme: toggleTheme,
-  };
+  });
 })();

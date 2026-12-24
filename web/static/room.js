@@ -3,6 +3,7 @@
 
   const NAME_KEY = "pp_name";
   const RECOVERY_PREFIX = "pp_recovery_";
+  const t = PP.i18n.t;
   const roomId = decodeURIComponent(
     window.location.pathname.split("/").filter(Boolean).pop() || ""
   );
@@ -27,6 +28,7 @@
   let lostConnection = false;
   let streamErrors = 0;
   let timerExpiredFor = "";
+  let notFoundClosed = false;
 
   function selfParticipant() {
     if (!state) return null;
@@ -60,7 +62,8 @@
     const date = new Date(iso);
     if (isNaN(date.getTime())) return iso || "";
     try {
-      return date.toLocaleString([], {
+      const locale = PP.i18n.locale();
+      return date.toLocaleString(locale, {
         month: "short",
         day: "numeric",
         hour: "2-digit",
@@ -69,6 +72,13 @@
     } catch (_) {
       return date.toLocaleString();
     }
+  }
+
+  function deckLabel(id, fallback) {
+    if (!id) return fallback || "";
+    const key = "deck." + id;
+    const value = t(key);
+    return value === key ? fallback || id : value;
   }
 
   function hasCustomWeights() {
@@ -107,7 +117,8 @@
   }
 
   function showNotFound(closed) {
-    document.title = "Room not found · Planning Poker";
+    notFoundClosed = !!closed;
+    document.title = t("notfound.docTitle");
     $("topbar").hidden = true;
     $("app").hidden = true;
     $("conn-banner").hidden = true;
@@ -115,8 +126,8 @@
     if (closed) {
       const heading = $("notfound").querySelector("h1");
       const text = $("notfound").querySelector("p");
-      if (heading) heading.textContent = "Room closed";
-      if (text) text.textContent = "This room was deleted by the facilitator.";
+      if (heading) heading.textContent = t("notfound.closedTitle");
+      if (text) text.textContent = t("notfound.closedText");
     }
   }
 
@@ -124,10 +135,10 @@
     const el = $("conn");
     el.classList.toggle("online", ok);
     el.classList.toggle("offline", !ok);
-    el.title = ok ? "Connected" : "Reconnecting…";
+    el.title = ok ? t("conn.connected") : t("conn.reconnecting");
     const banner = $("conn-banner");
     if (ok) {
-      if (lostConnection) PP.announce("Reconnected.");
+      if (lostConnection) PP.announce(t("conn.reconnected"));
       connected = true;
       everConnected = true;
       lostConnection = false;
@@ -142,11 +153,11 @@
     const offline = navigator.onLine === false;
     banner.classList.toggle("offline", offline);
     if (offline) {
-      banner.textContent = "You’re offline. Waiting for the network…";
+      banner.textContent = t("conn.offline");
     } else if (firstAttempt) {
-      banner.textContent = "Connecting…";
+      banner.textContent = t("conn.connecting");
     } else {
-      banner.textContent = "Connection lost — reconnecting…";
+      banner.textContent = t("conn.lost");
     }
   }
 
@@ -163,7 +174,7 @@
       const data = await res.json().catch(function () {
         return {};
       });
-      throw new Error(data.error || "Could not load the room.");
+      throw new Error(data.error || t("error.loadRoom"));
     }
     return res.json();
   }
@@ -181,7 +192,7 @@
       const data = await res.json().catch(function () {
         return {};
       });
-      throw new Error(data.error || "Request failed.");
+      throw new Error(data.error || t("error.requestFailed"));
     }
     return res.json().catch(function () {
       return {};
@@ -275,7 +286,9 @@
 
   function participantRoleLabel() {
     const watching = $("participant-watcher").checked;
-    $("participant-role-label").textContent = watching ? "Watcher" : "Voter";
+    $("participant-role-label").textContent = watching
+      ? t("participant.watcher")
+      : t("participant.voter");
     $("participant-weight").disabled = watching;
     $("participant-weight-value").classList.toggle("is-disabled", watching);
     document.querySelectorAll(".weight-preset").forEach(function (button) {
@@ -296,9 +309,11 @@
     participantTargetSelf = !!p.isSelf;
     participantTargetModerator = !!p.isModerator;
     setTextError("participant-error", "");
-    $("participant-title").textContent =
-      "Settings for " + (p.name || "Anonymous");
-    $("participant-name").textContent = p.name || "Anonymous";
+    const displayName = p.name || t("seat.anonymous");
+    $("participant-title").textContent = t("participant.titleFor", {
+      name: displayName,
+    });
+    $("participant-name").textContent = displayName;
     const avatar = $("participant-avatar");
     avatar.className = "avatar " + PP.avatarClass(p.name);
     avatar.textContent = PP.initials(p.name);
@@ -346,27 +361,25 @@
     if (stats && typeof stats.count === "number" && stats.count > 0) {
       const conf =
         typeof stats.confidence === "number" ? stats.confidence : 1;
-      let label = "Split decision";
+      let label = t("consensus.split");
       let kind = "bad";
       if (conf >= 0.9) {
-        label = "Strong agreement";
+        label = t("consensus.strong");
         kind = "good";
       } else if (conf >= 0.75) {
-        label = "Good agreement";
+        label = t("consensus.good");
         kind = "good";
       } else if (conf >= 0.5) {
-        label = "Some disagreement";
+        label = t("consensus.some");
         kind = "warn";
       }
       return {
         label: label,
         kind: kind,
-        detail:
-          "std dev " +
-          fmt(stats.stdDev) +
-          " · confidence " +
-          Math.round(conf * 100) +
-          "%",
+        detail: t("consensus.detailStd", {
+          std: fmt(stats.stdDev),
+          pct: Math.round(conf * 100),
+        }),
       };
     }
     const seen = {};
@@ -377,15 +390,15 @@
     if (unique === 0) return null;
     if (unique === 1) {
       return {
-        label: "Consensus",
+        label: t("consensus.consensus"),
         kind: "good",
-        detail: "everyone picked the same estimate",
+        detail: t("consensus.same"),
       };
     }
     return {
-      label: "Mixed estimates",
+      label: t("consensus.mixed"),
       kind: "warn",
-      detail: unique + " distinct estimates",
+      detail: t("consensus.distinct", { count: unique }),
     };
   }
 
@@ -403,8 +416,8 @@
     $("avg-block").hidden = !hasNumeric;
     $("avg").textContent = hasNumeric ? fmt(stats.average) : "";
     document.querySelector(".avg-label").textContent = weighted
-      ? "weighted average"
-      : "average";
+      ? t("table.weightedAverage")
+      : t("table.average");
 
     const votes = state.participants
       .filter(function (p) {
@@ -447,7 +460,7 @@
     if (keys.length === 0) {
       const empty = document.createElement("span");
       empty.className = "muted dist-empty";
-      empty.textContent = "No votes were cast.";
+      empty.textContent = t("results.noVotes");
       dist.appendChild(empty);
       return;
     }
@@ -498,30 +511,31 @@
     avatar.className = "avatar " + PP.avatarClass(p.name);
     avatar.textContent = PP.initials(p.name);
 
+    const displayName = p.name || t("seat.anonymous");
     const name = document.createElement("span");
     name.className = "seat-name";
-    name.textContent = p.name || "Anonymous";
+    name.textContent = displayName;
 
     const weight = document.createElement(isModerator() ? "button" : "span");
     weight.className = "weight-chip";
     if (p.isWatcher) {
       weight.classList.add("is-watcher");
-      weight.textContent = "watching";
+      weight.textContent = t("seat.watching");
     } else {
       weight.textContent = fmtWeight(p.weight) + "×";
     }
     if (isModerator()) {
       weight.type = "button";
-      weight.title = "Change vote weight and role";
+      weight.title = t("seat.changeWeight");
       weight.setAttribute(
         "aria-label",
-        "Change settings for " + (p.name || "Anonymous")
+        t("seat.changeSettingsFor", { name: displayName })
       );
       weight.addEventListener("click", function () {
         openParticipantDialog(p);
       });
     } else {
-      weight.title = p.isWatcher ? "Watcher" : "Vote weight";
+      weight.title = p.isWatcher ? t("seat.watcher") : t("seat.voteWeight");
     }
 
     seat.append(card, avatar, name, weight);
@@ -567,7 +581,7 @@
     }
 
     if (state.numeric) {
-      $("deck-title").textContent = "Enter your estimate";
+      $("deck-title").textContent = t("deck.enterEstimate");
       cards.hidden = true;
       delete cards.dataset.count;
       cards.replaceChildren();
@@ -581,7 +595,7 @@
         lastNumericOwn = own;
       }
     } else {
-      $("deck-title").textContent = "Choose your card";
+      $("deck-title").textContent = t("deck.choose");
       numeric.hidden = true;
       cards.hidden = false;
       cards.dataset.count = String(state.cards.length);
@@ -602,13 +616,11 @@
     }
 
     if (!joined) {
-      $("deck-hint").textContent = "Join the game to cast your vote.";
+      $("deck-hint").textContent = t("deck.hintJoin");
     } else if (state.revealed) {
-      $("deck-hint").textContent =
-        "Results are revealed. Change a card to start a new vote.";
+      $("deck-hint").textContent = t("deck.hintRevealed");
     } else {
-      $("deck-hint").textContent =
-        "Your vote stays hidden until the facilitator reveals the cards.";
+      $("deck-hint").textContent = t("deck.hintHidden");
     }
   }
 
@@ -654,8 +666,8 @@
         up.type = "button";
         up.className = "icon-btn queue-btn";
         up.textContent = "↑";
-        up.title = "Move up";
-        up.setAttribute("aria-label", "Move topic up: " + topic);
+        up.title = t("queue.moveUp");
+        up.setAttribute("aria-label", t("queue.moveUpAria", { topic: topic }));
         up.disabled = index === 0;
         up.addEventListener("click", function () {
           moveQueue(index, index - 1);
@@ -664,8 +676,11 @@
         down.type = "button";
         down.className = "icon-btn queue-btn";
         down.textContent = "↓";
-        down.title = "Move down";
-        down.setAttribute("aria-label", "Move topic down: " + topic);
+        down.title = t("queue.moveDown");
+        down.setAttribute(
+          "aria-label",
+          t("queue.moveDownAria", { topic: topic })
+        );
         down.disabled = index === queue.length - 1;
         down.addEventListener("click", function () {
           moveQueue(index, index + 1);
@@ -674,8 +689,11 @@
         remove.type = "button";
         remove.className = "icon-btn queue-btn";
         remove.textContent = "×";
-        remove.title = "Remove from queue";
-        remove.setAttribute("aria-label", "Remove topic from queue: " + topic);
+        remove.title = t("queue.remove");
+        remove.setAttribute(
+          "aria-label",
+          t("queue.removeAria", { topic: topic })
+        );
         remove.addEventListener("click", function () {
           saveQueue(
             queue.filter(function (_, i) {
@@ -713,11 +731,13 @@
         head.className = "history-head";
         const title = document.createElement("h3");
         title.className = "history-topic";
-        title.textContent = round.topic || "Untitled topic";
+        title.textContent = round.topic || t("history.untitled");
         const meta = document.createElement("span");
         meta.className = "history-meta";
         meta.textContent =
-          (round.deckName || round.deck || "") + " · " + formatTime(round.at);
+          deckLabel(round.deck, round.deckName || round.deck) +
+          " · " +
+          formatTime(round.at);
         head.append(title, meta);
 
         const statsRow = document.createElement("div");
@@ -725,17 +745,17 @@
         if (round.stats && round.stats.count > 0) {
           const avg = document.createElement("span");
           avg.className = "history-stat";
-          avg.textContent = "avg " + fmt(round.stats.average);
+          avg.textContent = t("history.avg", {
+            value: fmt(round.stats.average),
+          });
           statsRow.appendChild(avg);
           const spread = document.createElement("span");
           spread.className = "history-stat";
-          spread.textContent =
-            "min " +
-            fmt(round.stats.min) +
-            " · max " +
-            fmt(round.stats.max) +
-            " · σ " +
-            fmt(round.stats.stdDev);
+          spread.textContent = t("history.spread", {
+            min: fmt(round.stats.min),
+            max: fmt(round.stats.max),
+            std: fmt(round.stats.stdDev),
+          });
           statsRow.appendChild(spread);
         }
         const info = consensusInfo(round.stats, round.votes);
@@ -746,8 +766,9 @@
           if (round.stats && round.stats.count > 0) {
             text +=
               " · " +
-              Math.round((round.stats.confidence || 0) * 100) +
-              "% confidence";
+              t("history.confidence", {
+                pct: Math.round((round.stats.confidence || 0) * 100),
+              });
           }
           badge.textContent = text;
           statsRow.appendChild(badge);
@@ -759,14 +780,14 @@
         if (listVotes.length === 0) {
           const none = document.createElement("span");
           none.className = "muted";
-          none.textContent = "No votes recorded.";
+          none.textContent = t("history.noVotes");
           votes.appendChild(none);
         } else {
           listVotes.forEach(function (vote) {
             const pill = document.createElement("span");
             pill.className = "vote-pill";
             pill.textContent =
-              (vote.name || "Anonymous") + ": " + (vote.vote || "—");
+              (vote.name || t("seat.anonymous")) + ": " + (vote.vote || "—");
             if (
               typeof vote.weight === "number" &&
               Math.abs(vote.weight - 1) > 0.001
@@ -805,29 +826,29 @@
     chip.classList.toggle("is-expired", remaining <= 0);
     $("timer-text").textContent =
       remaining <= 0
-        ? "Time’s up"
+        ? t("timer.timesUp")
         : String(minutes).padStart(2, "0") +
           ":" +
           String(seconds).padStart(2, "0");
     if (remaining <= 0 && timerExpiredFor !== state.timerEndsAt) {
       timerExpiredFor = state.timerEndsAt;
-      PP.announce("Voting timer finished.");
-      if (isModerator()) PP.toast("Time’s up!", "info");
+      PP.announce(t("announce.timerFinished"));
+      if (isModerator()) PP.toast(t("toast.timesUp"), "info");
     }
   }
 
   function render() {
     if (!state) return;
 
-    document.title = state.name + " · Planning Poker";
+    document.title = t("room.docTitle", { room: state.name });
     $("room-name").textContent = state.name;
     $("topic").textContent = state.topic;
     $("topic").title = state.topic;
-    $("deck-badge").textContent = state.deckName;
+    $("deck-badge").textContent = deckLabel(state.deck, state.deckName);
     $("locked-badge").hidden = !state.locked;
     const queue = state.queue || [];
     $("queue-badge").hidden = queue.length === 0;
-    $("queue-badge").textContent = queue.length + " queued";
+    $("queue-badge").textContent = t("queue.queued", { count: queue.length });
 
     const self = selfParticipant();
     const chip = $("self-chip");
@@ -859,8 +880,8 @@
     if (showRoleHint) {
       roleHint.hidden = false;
       roleHint.textContent = isWatcher()
-        ? "You’re watching this room. The facilitator controls voting and weights."
-        : "The facilitator reveals the cards, starts topics, and can adjust vote weights.";
+        ? t("role.watcherHint")
+        : t("role.voterHint");
     } else {
       roleHint.hidden = true;
       roleHint.textContent = "";
@@ -869,23 +890,33 @@
 
     const voters = state.voterCount || 0;
     const watchers = state.watcherCount || 0;
-    const watcherNote = watchers > 0 ? " · " + watchers + " watching" : "";
+    const watcherNote =
+      watchers > 0 ? t("table.watching", { count: watchers }) : "";
     if (state.revealed) {
-      $("table-status").textContent = "Results";
+      $("table-status").textContent = t("table.results");
       const stats = state.stats;
       $("table-sub").textContent =
         stats && stats.count > 0
-          ? "min " + fmt(stats.min) + " · max " + fmt(stats.max) + watcherNote
-          : voters + (voters === 1 ? " voter" : " voters") + watcherNote;
+          ? t("table.minMax", {
+              min: fmt(stats.min),
+              max: fmt(stats.max),
+            }) + watcherNote
+          : voters +
+            " " +
+            (voters === 1 ? t("table.voterOne") : t("table.voterMany")) +
+            watcherNote;
     } else {
       $("table-status").textContent =
         voters > 0 && state.votedCount === voters
-          ? "All votes are in"
-          : "Waiting for players’ votes…";
+          ? t("table.allVotesIn")
+          : t("table.waitingVotes");
       $("table-sub").textContent =
         voters === 0
-          ? "No voters yet — share the invite link."
-          : state.votedCount + " of " + voters + " voters voted" + watcherNote;
+          ? t("table.noVoters")
+          : t("table.votedOf", {
+              voted: state.votedCount,
+              total: voters,
+            }) + watcherNote;
     }
 
     const justRevealed = state.revealed && !lastRevealed;
@@ -897,15 +928,17 @@
       const stats = state.stats;
       PP.announce(
         stats && stats.count > 0
-          ? "Results revealed. Average " + fmt(stats.average) + "."
-          : "Results revealed."
+          ? t("announce.revealedAvg", { avg: fmt(stats.average) })
+          : t("announce.revealed")
       );
     }
     if (lastTopic !== null && state.topic !== lastTopic) {
-      PP.announce("New topic: " + state.topic);
+      PP.announce(t("announce.newTopic", { topic: state.topic }));
     }
     if (lastLocked !== null && state.locked !== lastLocked) {
-      PP.announce(state.locked ? "Room locked." : "Room unlocked.");
+      PP.announce(
+        state.locked ? t("announce.roomLocked") : t("announce.roomUnlocked")
+      );
     }
     lastTopic = state.topic;
     lastLocked = state.locked;
@@ -948,7 +981,7 @@
         showNotFound(everConnected);
         return;
       }
-      PP.toast(err.message || "Could not refresh the room.", "error");
+      PP.toast(err.message || t("error.refreshRoom"), "error");
       if (!navigator.onLine) setConnected(false);
     }
   }
@@ -958,7 +991,7 @@
     setTextError("join-error", "");
     const name = $("join-name").value.trim();
     if (!name) {
-      setTextError("join-error", "Enter a name so teammates can see who voted.");
+      setTextError("join-error", t("join.errorName"));
       $("join-name").focus();
       return;
     }
@@ -1008,7 +1041,7 @@
     const value = $("hours").value.trim();
     if (value === "") {
       $("hours").focus();
-      PP.toast("Enter a number of hours first.", "error");
+      PP.toast(t("toast.enterHours"), "error");
       return;
     }
     castVote(value);
@@ -1032,7 +1065,7 @@
   $("reset").addEventListener("click", async function () {
     try {
       await post("/api/rooms/" + encodeURIComponent(roomId) + "/reset", {});
-      PP.toast("Round reset.", "info");
+      PP.toast(t("toast.roundReset"), "info");
     } catch (err) {
       PP.toast(err.message, "error");
     }
@@ -1054,7 +1087,7 @@
     setTextError("topic-error", "");
     const topic = $("topic-input").value.trim();
     if (!topic) {
-      setTextError("topic-error", "Enter a topic to vote on.");
+      setTextError("topic-error", t("topic.errorEmpty"));
       $("topic-input").focus();
       return;
     }
@@ -1066,7 +1099,7 @@
         deck: $("topic-deck").value,
       });
       $("topic-dialog").close();
-      PP.toast("New voting topic started.", "success");
+      PP.toast(t("toast.topicStarted"), "success");
     } catch (err) {
       setTextError("topic-error", err.message);
     } finally {
@@ -1094,9 +1127,7 @@
     if (
       state.votedCount > 0 &&
       !state.revealed &&
-      !confirm(
-        "Start the next topic? The current unrevealed votes will be discarded."
-      )
+      !confirm(t("confirm.nextTopic"))
     ) {
       return;
     }
@@ -1116,7 +1147,7 @@
       await post("/api/rooms/" + encodeURIComponent(roomId) + "/timer", {
         seconds: seconds,
       });
-      PP.toast("Voting timer started.", "info");
+      PP.toast(t("toast.timerStarted"), "info");
     } catch (err) {
       PP.toast(err.message, "error");
     }
@@ -1127,7 +1158,7 @@
       await post("/api/rooms/" + encodeURIComponent(roomId) + "/timer", {
         seconds: 0,
       });
-      PP.toast("Voting timer stopped.", "info");
+      PP.toast(t("toast.timerStopped"), "info");
     } catch (err) {
       PP.toast(err.message, "error");
     }
@@ -1145,7 +1176,7 @@
     setTextError("rename-error", "");
     const name = $("rename-input").value.trim();
     if (!name) {
-      setTextError("rename-error", "Enter a room name.");
+      setTextError("rename-error", t("rename.errorEmpty"));
       $("rename-input").focus();
       return;
     }
@@ -1156,7 +1187,7 @@
         name: name,
       });
       $("rename-dialog").close();
-      PP.toast("Room name updated.", "success");
+      PP.toast(t("toast.roomRenamed"), "success");
     } catch (err) {
       setTextError("rename-error", err.message);
     } finally {
@@ -1167,14 +1198,16 @@
   function updateInvite() {
     const link = shareBase + "/" + encodeURIComponent(roomId);
     $("invite-link").value = link;
-    const roomName = state ? state.name : "Planning Poker";
-    $("invite-message").value =
-      'Join our planning poker room "' + roomName + '": ' + link;
+    const roomName = state ? state.name : t("app.title");
+    $("invite-message").value = t("invite.messageTemplate", {
+      room: roomName,
+      link: link,
+    });
     const qr = $("invite-qr");
     const hint = $("invite-qr-hint");
     qr.hidden = true;
     hint.hidden = false;
-    hint.textContent = "Scan to join";
+    hint.textContent = t("invite.scan");
     qr.onload = function () {
       qr.hidden = false;
       hint.hidden = true;
@@ -1182,7 +1215,7 @@
     qr.onerror = function () {
       qr.hidden = true;
       hint.hidden = false;
-      hint.textContent = "QR code unavailable.";
+      hint.textContent = t("invite.qrUnavailable");
     };
     qr.src =
       "/api/rooms/" +
@@ -1212,7 +1245,8 @@
     bases.forEach(function (base, index) {
       const option = document.createElement("option");
       option.value = base;
-      option.textContent = index === 0 ? base + " (current)" : base;
+      option.textContent =
+        index === 0 ? t("invite.current", { base: base }) : base;
       select.appendChild(option);
     });
     shareBase = bases[0] || window.location.origin;
@@ -1235,15 +1269,12 @@
       $("invite-link").value || shareBase + "/" + encodeURIComponent(roomId);
     const ok = await PP.copyText(link);
     if (ok) {
-      PP.toast("Invite link copied.", "success");
+      PP.toast(t("toast.inviteLinkCopied"), "success");
     } else {
       const input = $("invite-link");
       input.focus();
       input.select();
-      PP.toast(
-        "Copy failed — the link is selected, press ⌘C or Ctrl+C.",
-        "error"
-      );
+      PP.toast(t("toast.copyFailedLink"), "error");
     }
   });
 
@@ -1251,15 +1282,12 @@
     const message = $("invite-message").value;
     const ok = await PP.copyText(message);
     if (ok) {
-      PP.toast("Invite message copied.", "success");
+      PP.toast(t("toast.inviteMsgCopied"), "success");
     } else {
       const input = $("invite-message");
       input.focus();
       input.select();
-      PP.toast(
-        "Copy failed — the message is selected, press ⌘C or Ctrl+C.",
-        "error"
-      );
+      PP.toast(t("toast.copyFailedMsg"), "error");
     }
   });
 
@@ -1268,27 +1296,29 @@
     const self = selfParticipant();
     if (!self) return;
     const status = [];
-    status.push(state.locked ? "Joins are locked." : "Joins are open.");
+    status.push(state.locked ? t("menu.statusLocked") : t("menu.statusOpen"));
     status.push(
-      state.passcodeRequired ? "Passcode required to join." : "No passcode set."
+      state.passcodeRequired ? t("menu.passcodeRequired") : t("menu.noPasscode")
     );
     const queue = state.queue || [];
     if (queue.length > 0) {
       status.push(
-        queue.length + (queue.length === 1 ? " topic queued." : " topics queued.")
+        queue.length === 1
+          ? t("menu.topicQueued", { count: queue.length })
+          : t("menu.topicsQueued", { count: queue.length })
       );
     }
     $("menu-status").textContent = status.join(" ");
     const mod = isModerator();
     $("menu-mod").hidden = !mod;
-    $("menu-lock").textContent = state.locked ? "Unlock joins" : "Lock joins";
+    $("menu-lock").textContent = state.locked
+      ? t("menu.unlock")
+      : t("menu.lock");
     $("menu-recovery").hidden = !mod || !getStoredRecovery();
     const reclaim = $("menu-reclaim");
     reclaim.hidden = mod;
     reclaim.disabled = isWatcher();
-    reclaim.title = isWatcher()
-      ? "Join as a voter to reclaim facilitator"
-      : "";
+    reclaim.title = isWatcher() ? t("menu.reclaimWatcherHint") : "";
     openDialog("room-menu-dialog");
   }
 
@@ -1301,7 +1331,10 @@
         locked: !state.locked,
       });
       closeDialog("room-menu-dialog");
-      PP.toast(state.locked ? "Room unlocked." : "Room locked.", "success");
+      PP.toast(
+        state.locked ? t("toast.roomUnlocked") : t("toast.roomLocked"),
+        "success"
+      );
     } catch (err) {
       PP.toast(err.message, "error");
     }
@@ -1326,7 +1359,7 @@
       });
       $("passcode-dialog").close();
       PP.toast(
-        passcode ? "Room passcode saved." : "Room passcode removed.",
+        passcode ? t("toast.passcodeSaved") : t("toast.passcodeRemoved"),
         "success"
       );
     } catch (err) {
@@ -1340,7 +1373,7 @@
     try {
       await post("/api/rooms/" + encodeURIComponent(roomId) + "/extend", {});
       closeDialog("room-menu-dialog");
-      PP.toast("Room kept active for 12 more hours.", "success");
+      PP.toast(t("toast.extended"), "success");
     } catch (err) {
       PP.toast(err.message, "error");
     }
@@ -1349,7 +1382,7 @@
   function showRecoveryDialog() {
     const code = getStoredRecovery();
     if (!code) {
-      PP.toast("No saved recovery code was found in this browser.", "error");
+      PP.toast(t("recovery.none"), "error");
       return;
     }
     $("recovery-code").value = code;
@@ -1364,12 +1397,12 @@
   $("copy-recovery").addEventListener("click", async function () {
     const code = $("recovery-code").value;
     const ok = await PP.copyText(code);
-    if (ok) PP.toast("Recovery code copied.", "success");
-    else PP.toast("Copy failed — select the code and copy it manually.", "error");
+    if (ok) PP.toast(t("toast.recoveryCopied"), "success");
+    else PP.toast(t("toast.copyFailedCode"), "error");
   });
 
   $("menu-delete").addEventListener("click", async function () {
-    if (!confirm("Delete this room for everyone? This cannot be undone.")) {
+    if (!confirm(t("confirm.deleteRoom"))) {
       return;
     }
     try {
@@ -1384,9 +1417,7 @@
   $("menu-leave").addEventListener("click", async function () {
     if (!state) return;
     const mod = isModerator();
-    const message = mod
-      ? "Leave this room? Facilitator access will be handed to the next voter."
-      : "Leave this room?";
+    const message = mod ? t("confirm.leaveMod") : t("confirm.leave");
     if (!confirm(message)) return;
     try {
       await post("/api/rooms/" + encodeURIComponent(roomId) + "/leave", {});
@@ -1409,7 +1440,7 @@
     setTextError("reclaim-error", "");
     const code = $("reclaim-input").value.trim();
     if (!code) {
-      setTextError("reclaim-error", "Enter the recovery code.");
+      setTextError("reclaim-error", t("reclaim.errorEmpty"));
       $("reclaim-input").focus();
       return;
     }
@@ -1420,7 +1451,7 @@
         code: code,
       });
       $("reclaim-dialog").close();
-      PP.toast("You’re the facilitator again.", "success");
+      PP.toast(t("toast.reclaimed"), "success");
     } catch (err) {
       setTextError("reclaim-error", err.message);
     } finally {
@@ -1452,7 +1483,7 @@
   $("make-facilitator").addEventListener("click", async function () {
     const p = currentParticipant();
     if (!p) return;
-    if (!confirm("Make " + (p.name || "Anonymous") + " the facilitator?")) {
+    if (!confirm(t("confirm.makeFacilitator", { name: p.name || t("seat.anonymous") }))) {
       return;
     }
     try {
@@ -1460,7 +1491,7 @@
         participantId: participantTarget,
       });
       $("participant-dialog").close();
-      PP.toast("Facilitator transferred.", "success");
+      PP.toast(t("toast.facilitatorTransferred"), "success");
     } catch (err) {
       setTextError("participant-error", err.message);
     }
@@ -1469,7 +1500,7 @@
   $("remove-participant").addEventListener("click", async function () {
     const p = currentParticipant();
     if (!p) return;
-    if (!confirm("Remove " + (p.name || "Anonymous") + " from the room?")) {
+    if (!confirm(t("confirm.remove", { name: p.name || t("seat.anonymous") }))) {
       return;
     }
     try {
@@ -1477,7 +1508,7 @@
         participantId: participantTarget,
       });
       $("participant-dialog").close();
-      PP.toast("Participant removed.", "success");
+      PP.toast(t("toast.participantRemoved"), "success");
     } catch (err) {
       setTextError("participant-error", err.message);
     }
@@ -1499,7 +1530,7 @@
         payload
       );
       $("participant-dialog").close();
-      PP.toast("Participant settings saved.", "success");
+      PP.toast(t("toast.participantSaved"), "success");
     } catch (err) {
       setTextError("participant-error", err.message);
     } finally {
@@ -1575,6 +1606,17 @@
     if (state) setConnected(false);
   });
 
+  document.addEventListener("pp:langchange", function () {
+    if (!$("notfound").hidden) {
+      showNotFound(notFoundClosed);
+    }
+    if (state) {
+      render();
+      updateTimer();
+    }
+    setConnected(connected);
+  });
+
   async function init() {
     if (!roomId) {
       window.location.href = "/";
@@ -1585,7 +1627,7 @@
       state = await fetchState();
     } catch (err) {
       if (!err.notFound) {
-        PP.toast(err.message || "Could not load the room.", "error");
+        PP.toast(err.message || t("error.loadRoom"), "error");
       }
       showNotFound(false);
       return;

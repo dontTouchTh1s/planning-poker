@@ -1,11 +1,12 @@
 "use strict";
 
-const CACHE = "pp-shell-v6";
+const CACHE = "pp-shell-v7";
 const SHELL = [
   "/",
   "/manifest.webmanifest",
   "/static/style.css",
   "/static/vendor/beer-scoped.min.css",
+  "/static/i18n.js",
   "/static/ui.js",
   "/static/landing.js",
   "/static/room.js",

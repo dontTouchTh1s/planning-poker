@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="m3 light" data-theme="light">
+<html lang="en" class="m3 light" data-theme="light" data-i18n-title="app.title">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -14,7 +14,8 @@
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body class="landing-body">
-  <button id="theme-toggle" class="icon-btn theme-toggle landing-theme" type="button" title="Toggle dark mode" aria-label="Toggle dark mode">
+  <select id="lang-toggle" class="lang-select landing-lang" data-i18n-attr="aria-label:lang.label"></select>
+  <button id="theme-toggle" class="icon-btn theme-toggle landing-theme" type="button" data-i18n-attr="title:theme.toggleDark;aria-label:theme.toggleDark">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
   </button>
   <main class="landing">
@@ -26,59 +27,60 @@
           <rect x="18" y="12" width="12" height="18" rx="3" fill="#ffffff" transform="rotate(8 24 21)" />
         </svg>
       </span>
-      <span>Planning Poker</span>
+      <span data-i18n="app.title">Planning Poker</span>
     </div>
 
     <div class="landing-copy">
-      <h1>Estimate together,<br />without the guesswork.</h1>
-      <p>Create a room, share the link, and let your team vote in real time. No sign-up, no install.</p>
+      <h1><span data-i18n="landing.heroLine1">Estimate together,</span><br /><span data-i18n="landing.heroLine2">without the guesswork.</span></h1>
+      <p data-i18n="landing.intro">Create a room, share the link, and let your team vote in real time. No sign-up, no install.</p>
     </div>
 
     <form id="create-form" class="panel create-panel" novalidate>
       <div class="form-row">
         <div class="field label border">
           <input id="name" maxlength="40" placeholder=" " autocomplete="off" required />
-          <label for="name">Your name</label>
+          <label for="name" data-i18n="form.name">Your name</label>
         </div>
         <div class="field label border">
           <input id="room-name" maxlength="60" placeholder=" " autocomplete="off" />
-          <label for="room-name">Room name</label>
+          <label for="room-name" data-i18n="form.roomName">Room name</label>
         </div>
       </div>
       <div class="field label border">
         <input id="topic" maxlength="120" placeholder=" " autocomplete="off" />
-        <label for="topic">First voting topic</label>
+        <label for="topic" data-i18n="form.topic">First voting topic</label>
       </div>
       <div class="field label border suffix">
         <select id="deck">
-          <option value="fibonacci">Fibonacci (0, 1, 2, 3, 5, 8, 13, 21&hellip;)</option>
-          <option value="modified">Modified Fibonacci (0, &frac12;, 1, 2, 3&hellip;)</option>
-          <option value="powers">Powers of two (0, 1, 2, 4, 8&hellip;)</option>
-          <option value="tshirt">T-shirt sizes (XS&ndash;XXL)</option>
-          <option value="hours">Hours (any number)</option>
+          <option value="fibonacci" data-i18n="deck.fibonacci">Fibonacci (0, 1, 2, 3, 5, 8, 13, 21&hellip;)</option>
+          <option value="modified" data-i18n="deck.modified">Modified Fibonacci (0, &frac12;, 1, 2, 3&hellip;)</option>
+          <option value="powers" data-i18n="deck.powers">Powers of two (0, 1, 2, 4, 8&hellip;)</option>
+          <option value="tshirt" data-i18n="deck.tshirt">T-shirt sizes (XS&ndash;XXL)</option>
+          <option value="hours" data-i18n="deck.hours">Hours (any number)</option>
         </select>
-        <label for="deck">Voting scale</label>
+        <label for="deck" data-i18n="form.deck">Voting scale</label>
         <svg class="select-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </div>
       <div class="field label border">
         <input id="passcode" maxlength="32" autocomplete="off" placeholder=" " />
-        <label for="passcode">Room passcode (optional)</label>
+        <label for="passcode" data-i18n="form.passcode">Room passcode (optional)</label>
       </div>
       <p id="create-error" class="form-error" role="alert" hidden></p>
-      <button class="button large" type="submit" id="create-btn">Create game</button>
+      <button class="button large" type="submit" id="create-btn" data-i18n="form.create">Create game</button>
     </form>
 
     <form id="join-form" class="join-code">
       <div class="field label border">
         <input id="code" maxlength="300" placeholder=" " autocomplete="off" />
-        <label for="code">Room link or code</label>
+        <label for="code" data-i18n="form.code">Room link or code</label>
       </div>
-      <button class="button border" type="submit">Join</button>
+      <button class="button border" type="submit" data-i18n="form.join">Join</button>
     </form>
 
-    <p class="landing-foot">Works on localhost and across your local network. The creator becomes the facilitator. Install it as an app from your browser menu for an offline-ready shell.</p>
+    <p class="landing-foot" data-i18n="landing.foot">Works on localhost and across your local network. The creator becomes the facilitator. Install it as an app from your browser menu for an offline-ready shell.</p>
   </main>
 
+  <script src="/static/i18n.js"></script>
   <script src="/static/ui.js"></script>
   <script src="/static/landing.js"></script>
 </body>
