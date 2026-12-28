@@ -25,6 +25,7 @@ type Server struct {
 	svc        *app.Service
 	pages      fs.FS
 	static     fs.FS
+	assets     *assetVersions
 	limiter    *rateLimiter
 	sseLimiter *connLimiter
 
@@ -96,6 +97,7 @@ func New(svc *app.Service, pages, staticFS fs.FS, opts ...Option) *Server {
 		svc:        svc,
 		pages:      pages,
 		static:     staticFS,
+		assets:     buildAssetVersions(staticFS),
 		limiter:    newRateLimiter(10, 30),
 		sseLimiter: newConnLimiter(defaultMaxSSEPerIP),
 		version:    "dev",
@@ -130,7 +132,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/static/favicon.svg", http.StatusMovedPermanently)
 	})
-	mux.Handle("GET /static/", staticHandler(s.static))
+	mux.Handle("GET /static/", staticHandler(s.static, s.assets))
 	mux.HandleFunc("GET /sw.js", s.handleServiceWorker)
 	mux.HandleFunc("GET /manifest.webmanifest", s.handleManifest)
 

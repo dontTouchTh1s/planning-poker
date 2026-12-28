@@ -28,7 +28,13 @@
   let lostConnection = false;
   let streamErrors = 0;
   let timerExpiredFor = "";
-  let notFoundClosed = false;
+  let notFoundReason = "";
+  let hadSelf = false;
+  let selfLeaving = false;
+  let lastTimerText = "";
+  let lastTimerExpired = null;
+  const dialogOpeners = new Map();
+  let rootDialogOpener = null;
 
   function selfParticipant() {
     if (!state) return null;
@@ -116,18 +122,52 @@
     return svg;
   }
 
-  function showNotFound(closed) {
-    notFoundClosed = !!closed;
-    document.title = t("notfound.docTitle");
+  function showNotFound(reason, opts) {
+    const options = opts || {};
+    if (reason === true) reason = "closed";
+    if (!reason || reason === "missing") reason = "missing";
+    notFoundReason = reason;
+    if (stream) {
+      stream.close();
+      stream = null;
+    }
+    document.title =
+      reason === "removed"
+        ? t("notfound.removedTitle") + " · " + t("app.title")
+        : t("notfound.docTitle");
     $("topbar").hidden = true;
     $("app").hidden = true;
     $("conn-banner").hidden = true;
     $("notfound").hidden = false;
-    if (closed) {
-      const heading = $("notfound").querySelector("h1");
-      const text = $("notfound").querySelector("p");
-      if (heading) heading.textContent = t("notfound.closedTitle");
-      if (text) text.textContent = t("notfound.closedText");
+    const skip = $("skip-link");
+    if (skip) {
+      skip.hidden = false;
+      skip.setAttribute("href", "#notfound-title");
+    }
+    document.querySelectorAll("dialog[open]").forEach(function (dialog) {
+      dialog.close();
+    });
+    const heading = $("notfound-title");
+    const text = $("notfound").querySelector("p");
+    let titleKey = "notfound.title";
+    let textKey = "notfound.text";
+    if (reason === "closed") {
+      titleKey = "notfound.closedTitle";
+      textKey = "notfound.closedText";
+    } else if (reason === "removed") {
+      titleKey = "notfound.removedTitle";
+      textKey = "notfound.removedText";
+    }
+    if (heading) heading.textContent = t(titleKey);
+    if (text) text.textContent = t(textKey);
+    if (options.announce !== false) {
+      if (reason === "closed") PP.announce(t("announce.roomClosed"));
+      else if (reason === "removed") PP.announce(t("announce.removed"));
+    }
+    if (options.focus !== false && heading) {
+      setTimeout(function () {
+        if (!$("notfound").hidden) heading.focus({ preventScroll: true });
+      }, 20);
     }
   }
 
@@ -202,33 +242,38 @@
   function connect() {
     if (stream) stream.close();
     setConnected(false);
-    stream = new EventSource(
+    const source = new EventSource(
       "/api/rooms/" + encodeURIComponent(roomId) + "/events"
     );
-    stream.onopen = function () {
+    stream = source;
+    source.onopen = function () {
+      if (stream !== source) return;
       streamErrors = 0;
       setConnected(true);
     };
-    stream.onerror = function () {
+    source.onerror = function () {
+      if (stream !== source) return;
       setConnected(false);
       streamErrors += 1;
       if (streamErrors >= 3) {
         streamErrors = 0;
         fetchState()
           .then(function (fresh) {
+            if (stream !== source) return;
             state = fresh;
             render();
           })
           .catch(function (err) {
-            if (err && err.notFound && stream) {
-              stream.close();
+            if (err && err.notFound && stream === source) {
+              source.close();
               stream = null;
-              showNotFound(everConnected);
+              showNotFound(everConnected ? "closed" : "missing");
             }
           });
       }
     };
-    stream.onmessage = function (event) {
+    source.onmessage = function (event) {
+      if (stream !== source) return;
       try {
         state = JSON.parse(event.data);
         render();
@@ -238,13 +283,29 @@
     };
   }
 
+  function elementVisible(el) {
+    return !!(el && el.isConnected && el.getClientRects().length > 0);
+  }
+
   function openDialog(id) {
     const dialog = $(id);
     if (!dialog || dialog.open) return;
+    let opener = document.activeElement;
+    if (opener && opener.closest && opener.closest("dialog")) {
+      opener = rootDialogOpener;
+    }
+    if (!elementVisible(opener) || opener === document.body) {
+      opener = rootDialogOpener;
+    }
+    if (elementVisible(opener)) {
+      dialogOpeners.set(dialog, opener);
+      if (!opener.closest("dialog")) rootDialogOpener = opener;
+    }
     dialog.showModal();
     const input = dialog.querySelector("input:not([readonly]):not([disabled])");
     if (input) {
       setTimeout(function () {
+        if (!dialog.open) return;
         input.focus();
         input.select();
       }, 20);
@@ -256,11 +317,34 @@
     if (dialog && dialog.open) dialog.close();
   }
 
+  function handleDialogClosed(dialog) {
+    const opener = dialogOpeners.get(dialog);
+    dialogOpeners.delete(dialog);
+    if (document.querySelector("dialog[open]")) return;
+    if (!$("notfound").hidden) {
+      rootDialogOpener = null;
+      return;
+    }
+    if (elementVisible(opener) && !opener.disabled) {
+      opener.focus({ preventScroll: true });
+    } else if (elementVisible($("app"))) {
+      $("app").focus({ preventScroll: true });
+    }
+    rootDialogOpener = null;
+  }
+
   function setTextError(id, message) {
     const el = $(id);
     if (!el) return;
     el.textContent = message || "";
     el.hidden = !message;
+  }
+
+  function markInvalid(ids, invalid) {
+    (ids || []).forEach(function (id) {
+      const field = $(id);
+      if (field) field.setAttribute("aria-invalid", invalid ? "true" : "false");
+    });
   }
 
   function weightLabel() {
@@ -309,6 +393,7 @@
     participantTargetSelf = !!p.isSelf;
     participantTargetModerator = !!p.isModerator;
     setTextError("participant-error", "");
+    markInvalid(["participant-weight"], false);
     const displayName = p.name || t("seat.anonymous");
     $("participant-title").textContent = t("participant.titleFor", {
       name: displayName,
@@ -810,26 +895,41 @@
     if (stop) stop.hidden = !active;
     if (start) start.disabled = active || !!(state && state.revealed);
     if (!active) {
-      chip.hidden = true;
+      if (!chip.hidden) chip.hidden = true;
+      lastTimerText = "";
+      lastTimerExpired = null;
       return;
     }
     const end = Date.parse(state.timerEndsAt);
     if (isNaN(end)) {
-      chip.hidden = true;
+      if (!chip.hidden) chip.hidden = true;
+      lastTimerText = "";
+      lastTimerExpired = null;
       return;
     }
     const remaining = Math.max(0, end - Date.now());
     const total = Math.ceil(remaining / 1000);
     const minutes = Math.floor(total / 60);
     const seconds = total % 60;
-    chip.hidden = false;
-    chip.classList.toggle("is-expired", remaining <= 0);
-    $("timer-text").textContent =
-      remaining <= 0
-        ? t("timer.timesUp")
-        : String(minutes).padStart(2, "0") +
-          ":" +
-          String(seconds).padStart(2, "0");
+    const expired = remaining <= 0;
+    const nextText = expired
+      ? t("timer.timesUp")
+      : String(minutes).padStart(2, "0") +
+        ":" +
+        String(seconds).padStart(2, "0");
+    if (chip.hidden) chip.hidden = false;
+    if (lastTimerExpired !== expired) {
+      chip.classList.toggle("is-expired", expired);
+      lastTimerExpired = expired;
+    }
+    if (nextText !== lastTimerText) {
+      $("timer-text").textContent = nextText;
+      chip.setAttribute(
+        "aria-label",
+        expired ? t("timer.timesUp") : t("timer.remaining", { time: nextText })
+      );
+      lastTimerText = nextText;
+    }
     if (remaining <= 0 && timerExpiredFor !== state.timerEndsAt) {
       timerExpiredFor = state.timerEndsAt;
       PP.announce(t("announce.timerFinished"));
@@ -839,6 +939,13 @@
 
   function render() {
     if (!state) return;
+    const self = selfParticipant();
+    if (self) {
+      hadSelf = true;
+    } else if (hadSelf && !selfLeaving) {
+      showNotFound("removed");
+      return;
+    }
 
     document.title = t("room.docTitle", { room: state.name });
     $("room-name").textContent = state.name;
@@ -850,7 +957,6 @@
     $("queue-badge").hidden = queue.length === 0;
     $("queue-badge").textContent = t("queue.queued", { count: queue.length });
 
-    const self = selfParticipant();
     const chip = $("self-chip");
     if (self) {
       chip.hidden = false;
@@ -978,7 +1084,7 @@
     } catch (err) {
       if (err && err.notFound) {
         if (stream) stream.close();
-        showNotFound(everConnected);
+        showNotFound(everConnected ? "closed" : "missing");
         return;
       }
       PP.toast(err.message || t("error.refreshRoom"), "error");
@@ -989,9 +1095,11 @@
   $("join-form").addEventListener("submit", async function (event) {
     event.preventDefault();
     setTextError("join-error", "");
+    markInvalid(["join-name", "join-passcode"], false);
     const name = $("join-name").value.trim();
     if (!name) {
       setTextError("join-error", t("join.errorName"));
+      markInvalid(["join-name"], true);
       $("join-name").focus();
       return;
     }
@@ -1015,8 +1123,14 @@
       $("join-passcode").value = "";
       await refreshAndConnect();
     } catch (err) {
-      setTextError("join-error", err.message);
-      if (state && state.passcodeRequired && !$("join-passcode").value.trim()) {
+      const message = err.message || "";
+      setTextError("join-error", message);
+      const passcodeProblem =
+        state &&
+        state.passcodeRequired &&
+        (!$("join-passcode").value.trim() || /passcode/i.test(message));
+      if (passcodeProblem) {
+        markInvalid(["join-passcode"], true);
         $("join-passcode").focus();
       }
     } finally {
@@ -1030,6 +1144,7 @@
       localStorage.getItem(NAME_KEY) || $("join-name").value;
     updateJoinDialog();
     setTextError("join-error", "");
+    markInvalid(["join-name", "join-passcode"], false);
     openDialog("join-dialog");
   });
 
@@ -1074,6 +1189,7 @@
   function openTopicDialog() {
     if (!state) return;
     setTextError("topic-error", "");
+    markInvalid(["topic-input"], false);
     $("topic-input").value = state.topic;
     $("topic-deck").value = state.deck;
     openDialog("topic-dialog");
@@ -1085,9 +1201,11 @@
   $("topic-form").addEventListener("submit", async function (event) {
     event.preventDefault();
     setTextError("topic-error", "");
+    markInvalid(["topic-input"], false);
     const topic = $("topic-input").value.trim();
     if (!topic) {
       setTextError("topic-error", t("topic.errorEmpty"));
+      markInvalid(["topic-input"], true);
       $("topic-input").focus();
       return;
     }
@@ -1102,6 +1220,7 @@
       PP.toast(t("toast.topicStarted"), "success");
     } catch (err) {
       setTextError("topic-error", err.message);
+      markInvalid(["topic-input"], true);
     } finally {
       button.disabled = false;
     }
@@ -1167,6 +1286,7 @@
   $("edit-room").addEventListener("click", function () {
     if (!state) return;
     setTextError("rename-error", "");
+    markInvalid(["rename-input"], false);
     $("rename-input").value = state.name;
     openDialog("rename-dialog");
   });
@@ -1174,9 +1294,11 @@
   $("rename-form").addEventListener("submit", async function (event) {
     event.preventDefault();
     setTextError("rename-error", "");
+    markInvalid(["rename-input"], false);
     const name = $("rename-input").value.trim();
     if (!name) {
       setTextError("rename-error", t("rename.errorEmpty"));
+      markInvalid(["rename-input"], true);
       $("rename-input").focus();
       return;
     }
@@ -1190,6 +1312,7 @@
       PP.toast(t("toast.roomRenamed"), "success");
     } catch (err) {
       setTextError("rename-error", err.message);
+      markInvalid(["rename-input"], true);
     } finally {
       button.disabled = false;
     }
@@ -1343,6 +1466,7 @@
   $("menu-passcode").addEventListener("click", function () {
     closeDialog("room-menu-dialog");
     setTextError("passcode-error", "");
+    markInvalid(["passcode-input"], false);
     $("passcode-input").value = "";
     openDialog("passcode-dialog");
   });
@@ -1350,6 +1474,7 @@
   $("passcode-form").addEventListener("submit", async function (event) {
     event.preventDefault();
     setTextError("passcode-error", "");
+    markInvalid(["passcode-input"], false);
     const passcode = $("passcode-input").value.trim();
     const button = $("passcode-form").querySelector('button[type="submit"]');
     button.disabled = true;
@@ -1364,6 +1489,7 @@
       );
     } catch (err) {
       setTextError("passcode-error", err.message);
+      markInvalid(["passcode-input"], true);
     } finally {
       button.disabled = false;
     }
@@ -1405,11 +1531,13 @@
     if (!confirm(t("confirm.deleteRoom"))) {
       return;
     }
+    selfLeaving = true;
     try {
       await post("/api/rooms/" + encodeURIComponent(roomId) + "/delete", {});
       closeDialog("room-menu-dialog");
       window.location.href = "/";
     } catch (err) {
+      selfLeaving = false;
       PP.toast(err.message, "error");
     }
   });
@@ -1419,11 +1547,13 @@
     const mod = isModerator();
     const message = mod ? t("confirm.leaveMod") : t("confirm.leave");
     if (!confirm(message)) return;
+    selfLeaving = true;
     try {
       await post("/api/rooms/" + encodeURIComponent(roomId) + "/leave", {});
       closeDialog("room-menu-dialog");
       window.location.href = "/";
     } catch (err) {
+      selfLeaving = false;
       PP.toast(err.message, "error");
     }
   });
@@ -1431,6 +1561,7 @@
   $("menu-reclaim").addEventListener("click", function () {
     closeDialog("room-menu-dialog");
     setTextError("reclaim-error", "");
+    markInvalid(["reclaim-input"], false);
     $("reclaim-input").value = getStoredRecovery();
     openDialog("reclaim-dialog");
   });
@@ -1438,9 +1569,11 @@
   $("reclaim-form").addEventListener("submit", async function (event) {
     event.preventDefault();
     setTextError("reclaim-error", "");
+    markInvalid(["reclaim-input"], false);
     const code = $("reclaim-input").value.trim();
     if (!code) {
       setTextError("reclaim-error", t("reclaim.errorEmpty"));
+      markInvalid(["reclaim-input"], true);
       $("reclaim-input").focus();
       return;
     }
@@ -1454,6 +1587,7 @@
       PP.toast(t("toast.reclaimed"), "success");
     } catch (err) {
       setTextError("reclaim-error", err.message);
+      markInvalid(["reclaim-input"], true);
     } finally {
       button.disabled = false;
     }
@@ -1518,6 +1652,7 @@
     event.preventDefault();
     if (!participantTarget) return;
     setTextError("participant-error", "");
+    markInvalid(["participant-weight"], false);
     const weight = parseFloat($("participant-weight").value);
     const role = $("participant-watcher").checked ? "watcher" : "voter";
     const button = $("participant-form").querySelector('button[type="submit"]');
@@ -1533,6 +1668,7 @@
       PP.toast(t("toast.participantSaved"), "success");
     } catch (err) {
       setTextError("participant-error", err.message);
+      markInvalid(["participant-weight"], true);
     } finally {
       button.disabled = false;
     }
@@ -1548,6 +1684,9 @@
   document.querySelectorAll("dialog").forEach(function (dialog) {
     dialog.addEventListener("click", function (event) {
       if (event.target === dialog) dialog.close();
+    });
+    dialog.addEventListener("close", function () {
+      handleDialogClosed(dialog);
     });
   });
 
@@ -1607,8 +1746,10 @@
   });
 
   document.addEventListener("pp:langchange", function () {
+    lastTimerText = "";
+    lastTimerExpired = null;
     if (!$("notfound").hidden) {
-      showNotFound(notFoundClosed);
+      showNotFound(notFoundReason, { focus: false, announce: false });
     }
     if (state) {
       render();
@@ -1629,11 +1770,16 @@
       if (!err.notFound) {
         PP.toast(err.message || t("error.loadRoom"), "error");
       }
-      showNotFound(false);
+      showNotFound("missing");
       return;
     }
     $("topbar").hidden = false;
     $("app").hidden = false;
+    const skip = $("skip-link");
+    if (skip) {
+      skip.hidden = false;
+      skip.setAttribute("href", "#app");
+    }
     render();
     connect();
     setInterval(updateTimer, 250);

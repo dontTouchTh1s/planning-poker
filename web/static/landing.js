@@ -13,6 +13,10 @@
     const el = $("create-error");
     el.textContent = lastErrorKey ? t(lastErrorKey) : "";
     el.hidden = !lastErrorKey;
+    $("name").setAttribute(
+      "aria-invalid",
+      lastErrorKey === "error.enterName" ? "true" : "false"
+    );
   }
 
   $("name").value = localStorage.getItem(NAME_KEY) || "";
@@ -78,6 +82,7 @@
       const el = $("create-error");
       el.textContent = message;
       el.hidden = false;
+      $("name").setAttribute("aria-invalid", "false");
       button.disabled = false;
       button.textContent = t("form.create");
     }

@@ -35,11 +35,11 @@ html.m3.light {
   --inverse-primary: #a9c8ff;
   --shadow: rgba(23, 43, 77, 0.35);
   --scrim: rgba(15, 23, 42, 0.44);
-  --ok: #1f9d55;
+  --ok: #167a42;
   --ok-soft: #e4f5ea;
-  --warn: #9a6b18;
+  --warn: #7d5410;
   --warn-soft: #fdf1d8;
-  --danger: #d64545;
+  --danger: #b42323;
   --danger-soft: #fdeaea;
   --blue: var(--primary);
   --blue-dark: #1f55c9;
@@ -49,7 +49,7 @@ html.m3.light {
   --ink-soft: var(--on-surface-variant);
   --line: var(--outline-variant);
   --bg: var(--surface);
-  --muted: #8493a9;
+  --muted: #5a6b82;
   --on-blue: #ffffff;
   --elevate1: 0 1px 3px rgba(23, 43, 77, 0.12);
   --elevate2: 0 18px 40px -24px rgba(23, 43, 77, 0.35);
@@ -199,11 +199,47 @@ a:focus-visible,
 button:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
-input[type="checkbox"]:focus-visible,
-input[type="radio"]:focus-visible,
-input[type="range"]:focus-visible {
+input:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--elevate2);
+  transform: translateY(calc(-100% - 16px));
+  transition: transform 0.15s ease;
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+html[dir="rtl"] .skip-link {
+  left: auto;
+  right: 8px;
+}
+
+#main-content,
+#app,
+#notfound-title {
+  scroll-margin-top: 84px;
+}
+
+#main-content:focus,
+#app:focus,
+#notfound-title:focus {
+  outline: none;
 }
 
 /* Beers buttons: adapt rounded corners/spacing to the app */
@@ -261,7 +297,7 @@ input[type="range"]:focus-visible {
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #8a98ac;
+  color: var(--ink-soft);
   box-shadow: none;
   box-sizing: border-box;
   cursor: pointer;
@@ -665,7 +701,7 @@ html.m3.dark .m3 .field.label.border:not(.fill) > :focus + label::after {
 
 .av-2 {
   background: #fdeee2;
-  color: #a95a21;
+  color: #8f4a17;
 }
 
 .av-3 {
@@ -1064,12 +1100,15 @@ html.m3.dark .m3 .field.label.border:not(.fill) > :focus + label::after {
   background: var(--surface-container-lowest);
   color: var(--ink);
   box-shadow: 0 30px 70px -20px var(--shadow);
+  visibility: visible;
+  transition: opacity var(--speed3) ease, transform var(--speed3) ease;
 }
 
 .m3 .dialog[open]::backdrop {
   background: var(--scrim);
   opacity: 1;
   visibility: visible;
+  transition: opacity var(--speed3) ease;
 }
 
 .dialog form {
@@ -1194,7 +1233,7 @@ html.m3.dark .m3 .field.label.border:not(.fill) > :focus + label::after {
 .m3 .weight-chip.is-watcher {
   border-color: #e4e8ef;
   background: #f4f6fa;
-  color: #7b8798;
+  color: var(--ink-soft);
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;

@@ -5,22 +5,38 @@
   const THEME_KEY = "pp_theme";
   let toastHost = null;
 
+  function ensureLiveRegion(polite) {
+    const id = polite ? "toast-live-polite" : "toast-live-assertive";
+    let region = document.getElementById(id);
+    if (!region) {
+      region = document.createElement("div");
+      region.id = id;
+      region.className = "sr-only";
+      region.setAttribute("role", polite ? "status" : "alert");
+      region.setAttribute("aria-live", polite ? "polite" : "assertive");
+      region.setAttribute("aria-atomic", "true");
+      document.body.appendChild(region);
+    }
+    return region;
+  }
+
   function ensureToastHost() {
     if (!toastHost) {
       toastHost = document.createElement("div");
       toastHost.className = "toast-host";
-      toastHost.setAttribute("aria-live", "polite");
-      toastHost.setAttribute("aria-atomic", "false");
+      toastHost.setAttribute("aria-hidden", "true");
       document.body.appendChild(toastHost);
     }
+    ensureLiveRegion(true);
+    ensureLiveRegion(false);
     return toastHost;
   }
 
   function toast(message, kind) {
+    if (!message) return;
     const host = ensureToastHost();
     const el = document.createElement("div");
     el.className = "toast " + (kind || "info");
-    el.setAttribute("role", "status");
     el.textContent = message;
     host.appendChild(el);
     requestAnimationFrame(function () {
@@ -32,6 +48,12 @@
         el.remove();
       }, 250);
     }, 4200);
+
+    const region = ensureLiveRegion(kind !== "error");
+    region.textContent = "";
+    setTimeout(function () {
+      region.textContent = message;
+    }, 30);
   }
 
   function announce(message) {
@@ -180,6 +202,20 @@
     });
   }
 
+  function initSkipLinks() {
+    document.querySelectorAll("[data-skip-link]").forEach(function (link) {
+      link.addEventListener("click", function (event) {
+        const selector = link.getAttribute("href");
+        if (!selector || selector.charAt(0) !== "#") return;
+        const target = document.querySelector(selector);
+        if (!target) return;
+        event.preventDefault();
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "start" });
+      });
+    });
+  }
+
   function registerServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
     const register = function () {
@@ -191,6 +227,7 @@
     else window.addEventListener("load", register);
   }
 
+  initSkipLinks();
   initTheme();
   registerServiceWorker();
 

@@ -5,6 +5,40 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-28
+
+### Added
+
+- Accessibility improvements across the landing and room pages: skip links with
+  visible focus targets, labelled dialogs with focus restoration (including
+  chained dialogs), labelled form fields with `aria-invalid` and `role="alert"`
+  errors, and localized live announcements for room closure and participant
+  removal.
+- Dedicated removed-participant state for kicked users, with a focused heading
+  and a skip-link target; closed and missing rooms retain their own messages.
+- Accessible voting timer (`role="timer"`, `aria-live="off"`) with a localized
+  `aria-label` updated once per second and a single expiry announcement.
+- Content-hashed static asset URLs. Versioned assets are served with
+  `Cache-Control: public, max-age=31536000, immutable`; unversioned or stale
+  requests use `no-cache` with `ETag`/`304`, and the service worker cache name
+  is derived from the aggregate asset version.
+- `A11Y.md` accessibility statement, verification checklist, and Playwright
+  accessibility regression tests.
+
+### Changed
+
+- Improved light-theme contrast for muted text, status colours, watcher chips,
+  avatar initials, and icon buttons; dialog visibility is applied immediately
+  while opacity/transform transitions retain the opening animation.
+- Timer rendering deduplicates unchanged DOM writes on the 250 ms tick.
+- `DEPLOYMENT.md` documents asset versioning, cache headers, and updated
+  load-test measurements; `README.md` links the accessibility documentation.
+
+### Fixed
+
+- Dialog inputs now receive focus reliably instead of losing focus during the
+  dialog's visibility transition.
+
 ## [1.5.0] - 2026-12-24
 
 ### Added
@@ -163,6 +197,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Expanded README with feature, API, release, and third-party asset documentation.
 - Added contribution and release guidance.
 
+[1.6.0]: https://github.com/dontTouchTh1s/planning-poker/releases/tag/v1.6.0
 [1.5.0]: https://github.com/dontTouchTh1s/planning-poker/releases/tag/v1.5.0
 [1.4.1]: https://github.com/dontTouchTh1s/planning-poker/releases/tag/v1.4.1
 [1.4.0]: https://github.com/dontTouchTh1s/planning-poker/releases/tag/v1.4.0

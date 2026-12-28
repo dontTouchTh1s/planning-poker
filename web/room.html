@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body class="room-body">
+  <a id="skip-link" class="skip-link" href="#app" data-skip-link data-i18n="a11y.skipToMain" hidden>Skip to main content</a>
   <header id="topbar" class="topbar" hidden>
     <div class="topbar-left">
       <a class="brand-mark brand-link" href="/" data-i18n-attr="aria-label:room.home">
@@ -43,7 +44,7 @@
     </div>
 
     <div class="topbar-right">
-      <span id="conn" class="conn" data-i18n-attr="title:conn.connecting"></span>
+      <span id="conn" class="conn" aria-hidden="true" data-i18n-attr="title:conn.connecting"></span>
       <div id="self-chip" class="self-chip" hidden>
         <span id="self-avatar" class="avatar" aria-hidden="true"></span>
         <span id="self-name" class="self-name"></span>
@@ -65,14 +66,14 @@
 
   <div id="conn-banner" class="conn-banner" role="status" aria-live="polite" hidden></div>
 
-  <main id="app" class="app" hidden>
+  <main id="app" class="app" tabindex="-1" hidden>
     <section class="arena" aria-label="Poker table" data-i18n-attr="aria-label:table.aria">
       <div id="seats-top" class="seats"></div>
 
       <div class="table">
         <div class="table-badges">
           <span id="deck-badge" class="deck-pill">&hellip;</span>
-          <span id="timer-chip" class="timer-chip" hidden>
+          <span id="timer-chip" class="timer-chip" role="timer" aria-live="off" aria-atomic="true" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
             <span id="timer-text">00:00</span>
           </span>
@@ -167,18 +168,18 @@
     </section>
   </main>
 
-  <section id="notfound" class="notfound" hidden>
-    <h1 data-i18n="notfound.title">Room not found</h1>
+  <section id="notfound" class="notfound" aria-labelledby="notfound-title" hidden>
+    <h1 id="notfound-title" tabindex="-1" data-i18n="notfound.title">Room not found</h1>
     <p data-i18n="notfound.text">This room may have expired or the link is incomplete.</p>
     <a class="button" href="/" data-i18n="notfound.create">Create a new game</a>
   </section>
 
-  <dialog id="join-dialog" class="dialog">
-    <form id="join-form">
-      <h2 data-i18n="join.title">Join the game</h2>
-      <p class="dialog-text" data-i18n="join.text">Pick a display name so the team knows who voted.</p>
+  <dialog id="join-dialog" class="dialog" aria-labelledby="join-title" aria-describedby="join-text">
+    <form id="join-form" novalidate>
+      <h2 id="join-title" data-i18n="join.title">Join the game</h2>
+      <p id="join-text" class="dialog-text" data-i18n="join.text">Pick a display name so the team knows who voted.</p>
       <div class="field label border">
-        <input id="join-name" maxlength="40" placeholder=" " autocomplete="off" required />
+        <input id="join-name" maxlength="40" placeholder=" " autocomplete="off" aria-describedby="join-error" required />
         <label for="join-name" data-i18n="join.name">Your name</label>
       </div>
       <fieldset class="role-choice">
@@ -199,7 +200,7 @@
         </label>
       </fieldset>
       <div class="field label border" id="join-passcode-field" hidden>
-        <input id="join-passcode" maxlength="32" autocomplete="off" placeholder=" " />
+        <input id="join-passcode" maxlength="32" autocomplete="off" placeholder=" " aria-describedby="join-error" />
         <label for="join-passcode" data-i18n="join.passcode">Room passcode</label>
       </div>
       <p id="join-note" class="field-hint" hidden data-i18n="join.lockedNote">This room is locked. Existing participants can rejoin; new players need the facilitator to unlock it.</p>
@@ -211,12 +212,12 @@
     </form>
   </dialog>
 
-  <dialog id="topic-dialog" class="dialog">
-    <form id="topic-form">
-      <h2 data-i18n="topic.title">New voting topic</h2>
-      <p class="dialog-text" data-i18n="topic.text">Starting a topic clears the current round for everyone.</p>
+  <dialog id="topic-dialog" class="dialog" aria-labelledby="topic-title" aria-describedby="topic-text">
+    <form id="topic-form" novalidate>
+      <h2 id="topic-title" data-i18n="topic.title">New voting topic</h2>
+      <p id="topic-text" class="dialog-text" data-i18n="topic.text">Starting a topic clears the current round for everyone.</p>
       <div class="field label border">
-        <input id="topic-input" maxlength="120" placeholder=" " required />
+        <input id="topic-input" maxlength="120" placeholder=" " aria-describedby="topic-error" required />
         <label for="topic-input" data-i18n="topic.label">Topic</label>
       </div>
       <div class="field label border suffix">
@@ -238,11 +239,11 @@
     </form>
   </dialog>
 
-  <dialog id="rename-dialog" class="dialog">
-    <form id="rename-form">
-      <h2 data-i18n="rename.title">Rename room</h2>
+  <dialog id="rename-dialog" class="dialog" aria-labelledby="rename-title">
+    <form id="rename-form" novalidate>
+      <h2 id="rename-title" data-i18n="rename.title">Rename room</h2>
       <div class="field label border">
-        <input id="rename-input" maxlength="60" placeholder=" " required />
+        <input id="rename-input" maxlength="60" placeholder=" " aria-describedby="rename-error" required />
         <label for="rename-input" data-i18n="rename.roomName">Room name</label>
       </div>
       <p id="rename-error" class="form-error" role="alert" hidden></p>
@@ -253,10 +254,10 @@
     </form>
   </dialog>
 
-  <dialog id="participant-dialog" class="dialog">
+  <dialog id="participant-dialog" class="dialog" aria-labelledby="participant-title" aria-describedby="participant-text">
     <form id="participant-form">
       <h2 id="participant-title" data-i18n="participant.title">Participant settings</h2>
-      <p class="dialog-text" data-i18n="participant.text">Only the facilitator can change vote weight and role.</p>
+      <p id="participant-text" class="dialog-text" data-i18n="participant.text">Only the facilitator can change vote weight and role.</p>
       <div id="participant-summary" class="participant-summary">
         <span id="participant-avatar" class="avatar" aria-hidden="true"></span>
         <div>
@@ -265,15 +266,15 @@
         </div>
       </div>
       <div class="field-group">
-        <span class="field-group-label" data-i18n="participant.weight">Vote weight</span>
+        <span id="participant-weight-label" class="field-group-label" data-i18n="participant.weight">Vote weight</span>
         <div class="weight-row">
           <div class="weight-slider">
             <div class="slider">
-              <input id="participant-weight" type="range" min="0.1" max="10" step="0.1" value="1" />
+              <input id="participant-weight" type="range" min="0.1" max="10" step="0.1" value="1" aria-labelledby="participant-weight-label" aria-describedby="participant-weight-hint participant-error" />
               <span></span>
             </div>
           </div>
-          <output id="participant-weight-value" class="weight-value">1.0&times;</output>
+          <output id="participant-weight-value" class="weight-value" for="participant-weight">1.0&times;</output>
         </div>
         <div class="weight-presets" role="group" data-i18n-attr="aria-label:participant.weightPresets">
           <button type="button" class="weight-preset" data-weight="0.5">0.5&times;</button>
@@ -282,7 +283,7 @@
           <button type="button" class="weight-preset" data-weight="3">3&times;</button>
           <button type="button" class="weight-preset" data-weight="5">5&times;</button>
         </div>
-        <p class="field-hint" data-i18n="participant.weightHint">Weights apply to the current topic and affect the weighted average.</p>
+        <p id="participant-weight-hint" class="field-hint" data-i18n="participant.weightHint">Weights apply to the current topic and affect the weighted average.</p>
       </div>
       <label class="switch-row">
         <span class="switch-copy">
@@ -306,10 +307,10 @@
     </form>
   </dialog>
 
-  <dialog id="invite-dialog" class="dialog dialog-wide">
+  <dialog id="invite-dialog" class="dialog dialog-wide" aria-labelledby="invite-title" aria-describedby="invite-text">
     <form method="dialog">
-      <h2 data-i18n="invite.title">Invite players</h2>
-      <p class="dialog-text" data-i18n="invite.text">Anyone on this network with the link can join this room.</p>
+      <h2 id="invite-title" data-i18n="invite.title">Invite players</h2>
+      <p id="invite-text" class="dialog-text" data-i18n="invite.text">Anyone on this network with the link can join this room.</p>
       <div class="field label border suffix">
         <select id="invite-base"></select>
         <label for="invite-base" data-i18n="invite.shareUsing">Share using</label>
@@ -342,9 +343,9 @@
     </form>
   </dialog>
 
-  <dialog id="room-menu-dialog" class="dialog">
+  <dialog id="room-menu-dialog" class="dialog" aria-labelledby="menu-title" aria-describedby="menu-status">
     <form method="dialog">
-      <h2 data-i18n="menu.title">Room menu</h2>
+      <h2 id="menu-title" data-i18n="menu.title">Room menu</h2>
       <p id="menu-status" class="dialog-text"></p>
       <div id="menu-mod" class="menu-list" hidden>
         <button type="button" id="menu-lock" class="button transparent menu-btn" data-i18n="menu.lock">Lock joins</button>
@@ -364,12 +365,12 @@
     </form>
   </dialog>
 
-  <dialog id="passcode-dialog" class="dialog">
+  <dialog id="passcode-dialog" class="dialog" aria-labelledby="passcode-title" aria-describedby="passcode-text">
     <form id="passcode-form">
-      <h2 data-i18n="passcode.title">Room passcode</h2>
-      <p class="dialog-text" data-i18n="passcode.text">New players must enter this passcode to join. Leave it empty to remove the passcode.</p>
+      <h2 id="passcode-title" data-i18n="passcode.title">Room passcode</h2>
+      <p id="passcode-text" class="dialog-text" data-i18n="passcode.text">New players must enter this passcode to join. Leave it empty to remove the passcode.</p>
       <div class="field label border">
-        <input id="passcode-input" maxlength="32" autocomplete="off" placeholder=" " />
+        <input id="passcode-input" maxlength="32" autocomplete="off" placeholder=" " aria-describedby="passcode-error" />
         <label for="passcode-input" data-i18n="passcode.label">Passcode (4&ndash;32 characters)</label>
       </div>
       <p id="passcode-error" class="form-error" role="alert" hidden></p>
@@ -380,10 +381,10 @@
     </form>
   </dialog>
 
-  <dialog id="recovery-dialog" class="dialog">
+  <dialog id="recovery-dialog" class="dialog" aria-labelledby="recovery-title" aria-describedby="recovery-text">
     <form method="dialog">
-      <h2 data-i18n="recovery.title">Facilitator recovery code</h2>
-      <p class="dialog-text" data-i18n="recovery.text">Save this code somewhere safe. Any voter in this room can enter it to reclaim facilitator access if the host loses their session.</p>
+      <h2 id="recovery-title" data-i18n="recovery.title">Facilitator recovery code</h2>
+      <p id="recovery-text" class="dialog-text" data-i18n="recovery.text">Save this code somewhere safe. Any voter in this room can enter it to reclaim facilitator access if the host loses their session.</p>
       <div class="field label border">
         <input id="recovery-code" placeholder=" " readonly />
         <label for="recovery-code" data-i18n="recovery.label">Recovery code</label>
@@ -395,12 +396,12 @@
     </form>
   </dialog>
 
-  <dialog id="reclaim-dialog" class="dialog">
-    <form id="reclaim-form">
-      <h2 data-i18n="reclaim.title">Reclaim facilitator</h2>
-      <p class="dialog-text" data-i18n="reclaim.text">Enter the room recovery code to become the facilitator again. You need to be a voter in this room.</p>
+  <dialog id="reclaim-dialog" class="dialog" aria-labelledby="reclaim-title" aria-describedby="reclaim-text">
+    <form id="reclaim-form" novalidate>
+      <h2 id="reclaim-title" data-i18n="reclaim.title">Reclaim facilitator</h2>
+      <p id="reclaim-text" class="dialog-text" data-i18n="reclaim.text">Enter the room recovery code to become the facilitator again. You need to be a voter in this room.</p>
       <div class="field label border">
-        <input id="reclaim-input" maxlength="64" autocomplete="off" placeholder=" " required />
+        <input id="reclaim-input" maxlength="64" autocomplete="off" placeholder=" " aria-describedby="reclaim-error" required />
         <label for="reclaim-input" data-i18n="reclaim.label">Recovery code</label>
       </div>
       <p id="reclaim-error" class="form-error" role="alert" hidden></p>
@@ -411,9 +412,9 @@
     </form>
   </dialog>
 
-  <dialog id="shortcuts-dialog" class="dialog">
+  <dialog id="shortcuts-dialog" class="dialog" aria-labelledby="shortcuts-title">
     <form method="dialog">
-      <h2 data-i18n="shortcuts.title">Keyboard shortcuts</h2>
+      <h2 id="shortcuts-title" data-i18n="shortcuts.title">Keyboard shortcuts</h2>
       <dl class="shortcut-list">
         <div><dt><kbd>R</kbd></dt><dd data-i18n="shortcuts.reveal">Reveal votes (facilitator)</dd></div>
         <div><dt><kbd>N</kbd></dt><dd data-i18n="shortcuts.newTopic">New voting topic (facilitator)</dd></div>

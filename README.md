@@ -17,7 +17,8 @@ Backend is written in Go with an embedded [bbolt](https://go.etcd.io/bbolt) data
 - Round history with topic, deck, votes, weights, stats, and JSON/CSV export
 - Estimation insights: consensus indicator, standard deviation, confidence score, and facilitator voting timer
 - Invite dialog with LAN URL picker, QR code, and copyable invite message
-- Installable PWA shell with offline caching, dark mode (with a top-left to bottom-right reveal transition), keyboard shortcuts, and screen-reader announcements
+- Installable PWA shell with offline caching, content-hashed immutable assets, dark mode (with a top-left to bottom-right reveal transition), keyboard shortcuts, and screen-reader announcements
+- Accessibility support: keyboard-operable dialogs with focus restoration, skip links, labelled forms, live announcements, and high-contrast light/dark themes
 - Localized UI with English and Persian (RTL); the selected language is remembered per browser
 - Anonymous sessions identified by a secure cookie token (no accounts)
 - Room stats and participant management (up to 12 participants per room)
@@ -205,6 +206,8 @@ readable `pp_csrf` cookie, which is issued on page loads.
   settings, systemd, Docker, health checks, and capacity notes.
 - **Security**: see [SECURITY.md](SECURITY.md) for the threat model and
   hardening checklist.
+- **Accessibility**: see [A11Y.md](A11Y.md) for implemented WCAG 2.2 AA support,
+  the verification checklist, and known limitations.
 
 ## Project structure
 
@@ -228,6 +231,7 @@ scripts/                      Lifecycle, backup/restore, systemd unit
 data/                         Local database directory (git-ignored)
 playwright.config.js          Playwright configuration (starts its own server)
 package.json                  End-to-end test dependencies and scripts
+A11Y.md                       Accessibility support and verification checklist
 ```
 
 Dependencies point inward: `domain` has no dependencies on other layers, `app` depends on `domain` and `ports`, and `adapters` implement the ports and are wired together in `main.go`.

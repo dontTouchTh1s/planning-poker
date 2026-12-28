@@ -14,11 +14,12 @@
   <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body class="landing-body">
+  <a class="skip-link" href="#main-content" data-skip-link data-i18n="a11y.skipToMain">Skip to main content</a>
   <select id="lang-toggle" class="lang-select landing-lang" data-i18n-attr="aria-label:lang.label"></select>
   <button id="theme-toggle" class="icon-btn theme-toggle landing-theme" type="button" data-i18n-attr="title:theme.toggleDark;aria-label:theme.toggleDark">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8Z"/></svg>
   </button>
-  <main class="landing">
+  <main id="main-content" class="landing" tabindex="-1">
     <div class="landing-brand">
       <span class="brand-mark" aria-hidden="true">
         <svg viewBox="0 0 40 40">
@@ -38,7 +39,7 @@
     <form id="create-form" class="panel create-panel" novalidate>
       <div class="form-row">
         <div class="field label border">
-          <input id="name" maxlength="40" placeholder=" " autocomplete="off" required />
+          <input id="name" maxlength="40" placeholder=" " autocomplete="off" aria-describedby="create-error" required />
           <label for="name" data-i18n="form.name">Your name</label>
         </div>
         <div class="field label border">

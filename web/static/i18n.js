@@ -9,6 +9,7 @@
   const DICT = {
     en: {
       "app.title": "Planning Poker",
+      "a11y.skipToMain": "Skip to main content",
 
       "theme.toggleDark": "Toggle dark mode",
       "theme.switchToLight": "Switch to light mode",
@@ -90,6 +91,7 @@
       "timer.min10": "10 min",
       "timer.min15": "15 min",
       "timer.timesUp": "Time’s up",
+      "timer.remaining": "Time remaining: {time}",
 
       "queue.title": "Topic queue",
       "queue.next": "Start next topic",
@@ -152,6 +154,8 @@
         "This room may have expired or the link is incomplete.",
       "notfound.closedTitle": "Room closed",
       "notfound.closedText": "This room was deleted by the facilitator.",
+      "notfound.removedTitle": "You were removed",
+      "notfound.removedText": "The facilitator removed you from this room.",
       "notfound.create": "Create a new game",
 
       "join.title": "Join the game",
@@ -284,6 +288,8 @@
       "announce.roomLocked": "Room locked.",
       "announce.roomUnlocked": "Room unlocked.",
       "announce.timerFinished": "Voting timer finished.",
+      "announce.removed": "You were removed from the room.",
+      "announce.roomClosed": "Room closed.",
 
       "confirm.nextTopic":
         "Start the next topic? The current unrevealed votes will be discarded.",
@@ -324,6 +330,7 @@
 
     fa: {
       "app.title": "پوکر برنامه‌ریزی",
+      "a11y.skipToMain": "رفتن به محتوای اصلی",
 
       "theme.toggleDark": "تغییر حالت تاریک",
       "theme.switchToLight": "تغییر به حالت روشن",
@@ -405,6 +412,7 @@
       "timer.min10": "۱۰ دقیقه",
       "timer.min15": "۱۵ دقیقه",
       "timer.timesUp": "زمان تمام شد",
+      "timer.remaining": "زمان باقی‌مانده: {time}",
 
       "queue.title": "صف موضوعات",
       "queue.next": "شروع موضوع بعدی",
@@ -467,6 +475,8 @@
         "ممکن است این اتاق منقضی شده باشد یا لینک ناقص باشد.",
       "notfound.closedTitle": "اتاق بسته شد",
       "notfound.closedText": "این اتاق توسط تسهیل‌گر حذف شد.",
+      "notfound.removedTitle": "شما حذف شدید",
+      "notfound.removedText": "تسهیل‌گر شما را از این اتاق حذف کرد.",
       "notfound.create": "ساخت بازی جدید",
 
       "join.title": "ورود به بازی",
@@ -601,6 +611,8 @@
       "announce.roomLocked": "اتاق قفل شد.",
       "announce.roomUnlocked": "قفل اتاق باز شد.",
       "announce.timerFinished": "زمان‌سنج رأی‌گیری به پایان رسید.",
+      "announce.removed": "شما از اتاق حذف شدید.",
+      "announce.roomClosed": "اتاق بسته شد.",
 
       "confirm.nextTopic":
         "موضوع بعدی شروع شود؟ رأی‌های نمایش‌داده‌نشده فعلی حذف می‌شوند.",

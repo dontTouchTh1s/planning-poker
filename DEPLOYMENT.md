@@ -160,10 +160,22 @@ proxy in front of the container, use the Caddy/nginx snippets above.
 The web app ships a service worker at `/sw.js` (root scope, `no-cache`) and a
 manifest at `/manifest.webmanifest`. Both are served by the Go binary itself, so
 reverse-proxy rules only need to forward them alongside `/static/` and `/api/`.
-The service worker caches the static shell for offline use; API responses and
-SSE streams are never cached. If you front the app with a CDN, keep `/sw.js`,
-`/manifest.webmanifest`, and `/api/` out of long-lived CDN caching so clients
-receive new shells promptly.
+
+At startup the server hashes every file under `/static/` and rewrites references
+in HTML, `/sw.js`, and the manifest to `/static/<path>?v=<hash>`. Requests whose
+version matches an immutable static asset receive
+`Cache-Control: public, max-age=31536000, immutable`; unversioned or stale
+requests receive `Cache-Control: no-cache` with an `ETag` and `304` revalidation.
+HTML responses remain `no-store`. The service worker and manifest keep
+`no-cache` and an `ETag`, and `/sw.js` keeps `Service-Worker-Allowed: /`. The
+service worker cache name includes an aggregate asset version, so clients pick
+up new shells promptly when assets change. API responses and SSE streams are
+never cached.
+
+Preserve the origin `Cache-Control`/`ETag` headers and query strings when adding
+a reverse proxy or CDN in front of the app. Keep `/sw.js`,
+`/manifest.webmanifest`, and `/api/` out of long-lived CDN caching, and do not
+configure a blanket immutable rule for unversioned `/static/` paths.
 
 ## Health checks
 
@@ -325,6 +337,13 @@ IP, `-voters 11 -rooms 5 -rounds 10 -reconnects 5`):
 
 These numbers are a baseline for a small team instance, not a hardware limit;
 re-measure on your own host and network before raising limits.
+
+A rerun of the same workload after the content-hashed asset and accessibility
+changes (2026-12-28) produced 5 rooms in 84 ms, 12 participants in 171 ms,
+1,441 SSE events with 285 µs average slowest-subscriber reveal latency, and 55
+reconnect streams in 5.5 s with 0 failures. Client-side timer rendering now
+deduplicates unchanged DOM writes, so the 250 ms timer tick does not churn the
+DOM while the displayed value is unchanged.
 
 ## Security checklist
 
